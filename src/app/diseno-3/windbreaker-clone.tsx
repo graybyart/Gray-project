@@ -519,8 +519,8 @@ export function WindbreakerClone({
     list.replaceChildren(...items);
   }, [settings.menu, settings.whatsappPhone, lang]);
 
-  /* Botones del header: Instagram y TikTok usan los mismos links que el panel
-     de redes sociales. El botón LIBROS queda como ancla a la sección. */
+  /* Botones negros del header: texto, enlace, idioma y visibilidad desde
+     el panel. El tercero puede apuntar a otra sección o a una URL externa. */
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -529,9 +529,26 @@ export function WindbreakerClone({
         ".p-header-bnr--type_01 .p-header-bnr__link",
       ),
     );
-    const setHref = (index: number, href: string) => {
+    const buttons = [
+      settings.headerButtons.instagram,
+      settings.headerButtons.tiktok,
+      settings.headerButtons.books,
+    ];
+
+    buttons.forEach((button, index) => {
       const link = links[index];
-      if (!link || !href.trim()) return;
+      if (!link) return;
+      const wrapper = link.closest<HTMLElement>(".p-header-list_bnr");
+      if (wrapper) wrapper.style.display = button.enabled ? "" : "none";
+
+      const text = link.querySelector<HTMLElement>(".p-header-bnr__text");
+      if (text) {
+        text.textContent =
+          lang === "en" ? button.labelEn || button.label : button.label;
+      }
+
+      const href = button.href.trim();
+      if (!href) return;
       link.href = href;
       const external = /^https?:\/\//i.test(href);
       if (external) {
@@ -541,10 +558,8 @@ export function WindbreakerClone({
         link.removeAttribute("target");
         link.removeAttribute("rel");
       }
-    };
-    setHref(0, settings.social.instagram.href);
-    setHref(1, settings.social.tiktok.href);
-  }, [settings.social.instagram.href, settings.social.tiktok.href]);
+    });
+  }, [settings.headerButtons, lang]);
 
   /* Configuraciones: barra del menú, títulos y fondos de sección. */
   useEffect(() => {

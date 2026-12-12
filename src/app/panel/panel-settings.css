@@ -221,3 +221,25 @@
     grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   }
 }
+
+.pnl-settings__header-links {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1.4rem;
+}
+
+.pnl-settings__header-link {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  border: 1px solid var(--ds-line-strong);
+  padding: 0.75rem;
+}
+
+.pnl-settings__header-link legend {
+  padding: 0 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

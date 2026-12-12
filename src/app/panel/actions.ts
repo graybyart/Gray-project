@@ -1342,6 +1342,36 @@ export async function saveSiteSettings(formData: FormData): Promise<PanelResult>
     }
   }
 
+  const hasHeaderFields = formData.has("headerInstagramLabel");
+  const header = (key: string) => ({
+    label: read(`header${key}Label`, 60),
+    labelEn: read(`header${key}LabelEn`, 60),
+    href: read(`header${key}Href`, 1000),
+    enabled: formData.get(`header${key}Enabled`) === "on",
+  });
+  const headerButtons = hasHeaderFields
+    ? {
+        instagram: header("Instagram"),
+        tiktok: header("Tiktok"),
+        books: header("Books"),
+      }
+    : currentSettings.headerButtons;
+
+  if (hasHeaderFields) {
+    for (const [name, item] of [
+      ["Instagram", headerButtons.instagram],
+      ["TikTok", headerButtons.tiktok],
+      ["Libros", headerButtons.books],
+    ] as const) {
+      if (item.href && !normalizeNewsHref(item.href)) {
+        return {
+          ok: false,
+          message: `El enlace del botón ${name} debe empezar por https://, http://, / o #.`,
+        };
+      }
+    }
+  }
+
   const readColor = (name: string) => {
     const value = read(name, 20);
     return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : "";
@@ -1388,6 +1418,7 @@ export async function saveSiteSettings(formData: FormData): Promise<PanelResult>
       ? whatsappDigits || currentSettings.whatsappPhone
       : currentSettings.whatsappPhone,
     menu,
+    headerButtons,
     shop: currentSettings.shop,
     novedades: {
       title: read("novedadesTitle", 120),

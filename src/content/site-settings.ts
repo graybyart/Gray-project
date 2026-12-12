@@ -37,6 +37,19 @@ export type SiteMenuItem = {
 
 export type SiteMenuSettings = Record<SiteMenuItemId, SiteMenuItem>;
 
+/** Botones negros del header de la home. */
+export type SiteHeaderButtonId = "instagram" | "tiktok" | "books";
+
+export type SiteHeaderButton = {
+  label: string;
+  labelEn: string;
+  /** URL externa, ruta interna o ancla (#seccion). */
+  href: string;
+  enabled: boolean;
+};
+
+export type SiteHeaderButtons = Record<SiteHeaderButtonId, SiteHeaderButton>;
+
 /** Nombres de sección que se muestran en el panel al editar el menú. */
 export const siteMenuSectionNames: Record<SiteMenuItemId, string> = {
   home: "Inicio",
@@ -81,6 +94,8 @@ export type SiteSettings = {
   whatsappPhone: string;
   /** Textos visibles del menú, por sección fija. */
   menu: SiteMenuSettings;
+  /** Texto, enlace y visibilidad de los botones del header. */
+  headerButtons: SiteHeaderButtons;
   /** Texto editable del botón de compra. */
   shop: {
     buyLabel: string;
@@ -157,6 +172,26 @@ export const siteSettingsDefaults: SiteSettings = {
     about: { label: "Sobre mí", labelEn: "About me" },
     resources: { label: "Recursos", labelEn: "Resources" },
     contact: { label: "WhatsApp", labelEn: "WhatsApp" },
+  },
+  headerButtons: {
+    instagram: {
+      label: "OFICIAL INSTAGRAM",
+      labelEn: "OFICIAL INSTAGRAM",
+      href: site.links.instagram,
+      enabled: true,
+    },
+    tiktok: {
+      label: "OFICIAL TIK TOK",
+      labelEn: "OFICIAL TIK TOK",
+      href: site.links.tiktok,
+      enabled: true,
+    },
+    books: {
+      label: "LIBROS",
+      labelEn: "BOOKS",
+      href: "#libros",
+      enabled: true,
+    },
   },
   shop: {
     buyLabel: "Comprar libro completo",
@@ -325,6 +360,7 @@ export function normalizeSiteSettings(value: unknown): SiteSettings {
   const footer = object(data.footer);
   const social = object(data.social);
   const menu = object(data.menu);
+  const headerButtons = object(data.headerButtons);
   const shop = object(data.shop);
   const bookNotes = object(data.bookNotes);
   const d = siteSettingsDefaults;
@@ -351,6 +387,29 @@ export function normalizeSiteSettings(value: unknown): SiteSettings {
     };
   };
 
+  const headerButton = (
+    value: unknown,
+    fallback: SiteHeaderButton,
+  ): SiteHeaderButton => {
+    const item = object(value);
+    const label = text(item.label, fallback.label)
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60);
+    const labelEn = text(item.labelEn, fallback.labelEn)
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60);
+    const href = text(item.href, fallback.href).trim().slice(0, 1000);
+    const safeHref = /^(https?:\/\/|\/|#)/i.test(href) ? href : fallback.href;
+    return {
+      label: label || fallback.label,
+      labelEn: labelEn || fallback.labelEn,
+      href: safeHref,
+      enabled: item.enabled !== false,
+    };
+  };
+
   const customSocialLink = (
     value: unknown,
   ): SiteSocialCustomLink | null => {
@@ -373,6 +432,9 @@ export function normalizeSiteSettings(value: unknown): SiteSettings {
     .map(customSocialLink)
     .filter((item): item is SiteSocialCustomLink => item !== null);
 
+  const instagramSocial = socialLink(social.instagram, d.social.instagram);
+  const tiktokSocial = socialLink(social.tiktok, d.social.tiktok);
+
   const notesList = (value: unknown, fallback: string[]): string[] => {
     if (!Array.isArray(value)) return fallback;
     return value
@@ -388,6 +450,17 @@ export function normalizeSiteSettings(value: unknown): SiteSettings {
     menu: Object.fromEntries(
       siteMenuItemIds.map((id) => [id, menuItem(id)]),
     ) as SiteMenuSettings,
+    headerButtons: {
+      instagram: headerButton(headerButtons.instagram, {
+        ...d.headerButtons.instagram,
+        href: instagramSocial.href,
+      }),
+      tiktok: headerButton(headerButtons.tiktok, {
+        ...d.headerButtons.tiktok,
+        href: tiktokSocial.href,
+      }),
+      books: headerButton(headerButtons.books, d.headerButtons.books),
+    },
     shop: {
       buyLabel:
         text(shop.buyLabel, d.shop.buyLabel).trim().slice(0, 60) ||

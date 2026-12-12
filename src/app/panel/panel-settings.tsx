@@ -964,6 +964,77 @@ export function PanelSettings({
           />
         </label>
 
+        <h3 className="pnl-subtitle">Botones del header</h3>
+        <p className="pnl-hint">
+          Texto y destino de los tres botones negros de la portada. Podés
+          usar un enlace externo (https://…), una ruta interna (/recursos) o
+          una sección de la home (#libros).
+        </p>
+        <div className="pnl-settings__header-links">
+          {[
+            {
+              key: "Instagram",
+              title: "Botón 1 · Instagram por defecto",
+              item: initial.headerButtons.instagram,
+              placeholder: "https://www.instagram.com/...",
+            },
+            {
+              key: "Tiktok",
+              title: "Botón 2 · TikTok por defecto",
+              item: initial.headerButtons.tiktok,
+              placeholder: "https://www.tiktok.com/@...",
+            },
+            {
+              key: "Books",
+              title: "Botón 3 · Libros por defecto",
+              item: initial.headerButtons.books,
+              placeholder: "#libros, /recursos o https://…",
+            },
+          ].map((button) => (
+            <fieldset className="pnl-settings__header-link" key={button.key}>
+              <legend>{button.title}</legend>
+              <div className="pnl-two">
+                <label className="pnl-field">
+                  <span>Texto · ES</span>
+                  <input
+                    name={`header${button.key}Label`}
+                    defaultValue={button.item.label}
+                    maxLength={60}
+                  />
+                </label>
+                <label className="pnl-field">
+                  <span>Texto · EN</span>
+                  <input
+                    name={`header${button.key}LabelEn`}
+                    defaultValue={button.item.labelEn}
+                    maxLength={60}
+                  />
+                </label>
+              </div>
+              <div className="pnl-settings__social-row">
+                <label className="pnl-field">
+                  <span>Enlace</span>
+                  <input
+                    name={`header${button.key}Href`}
+                    defaultValue={button.item.href}
+                    placeholder={button.placeholder}
+                    maxLength={1000}
+                    spellCheck={false}
+                  />
+                </label>
+                <label className="pnl-settings__toggle">
+                  <input
+                    type="checkbox"
+                    name={`header${button.key}Enabled`}
+                    defaultChecked={button.item.enabled}
+                  />
+                  <span>Mostrar</span>
+                </label>
+              </div>
+            </fieldset>
+          ))}
+        </div>
+
         <h3 className="pnl-subtitle">Redes sociales (header y footer)</h3>
         <p className="pnl-hint">
           Pegá el link de cada red. Instagram y TikTok también se usan en los
