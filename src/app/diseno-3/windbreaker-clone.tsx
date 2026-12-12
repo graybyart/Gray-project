@@ -519,6 +519,33 @@ export function WindbreakerClone({
     list.replaceChildren(...items);
   }, [settings.menu, settings.whatsappPhone, lang]);
 
+  /* Botones del header: Instagram y TikTok usan los mismos links que el panel
+     de redes sociales. El botón LIBROS queda como ancla a la sección. */
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const links = Array.from(
+      root.querySelectorAll<HTMLAnchorElement>(
+        ".p-header-bnr--type_01 .p-header-bnr__link",
+      ),
+    );
+    const setHref = (index: number, href: string) => {
+      const link = links[index];
+      if (!link || !href.trim()) return;
+      link.href = href;
+      const external = /^https?:\/\//i.test(href);
+      if (external) {
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      } else {
+        link.removeAttribute("target");
+        link.removeAttribute("rel");
+      }
+    };
+    setHref(0, settings.social.instagram.href);
+    setHref(1, settings.social.tiktok.href);
+  }, [settings.social.instagram.href, settings.social.tiktok.href]);
+
   /* Configuraciones: barra del menú, títulos y fondos de sección. */
   useEffect(() => {
     const root = rootRef.current;

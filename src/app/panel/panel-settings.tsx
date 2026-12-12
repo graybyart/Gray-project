@@ -964,10 +964,11 @@ export function PanelSettings({
           />
         </label>
 
-        <h3 className="pnl-subtitle">Redes sociales del footer</h3>
+        <h3 className="pnl-subtitle">Redes sociales (header y footer)</h3>
         <p className="pnl-hint">
-          Pegá el link de cada red y activá las que quieras mostrar. Si
-          desactivás una, no aparece en el footer.
+          Pegá el link de cada red. Instagram y TikTok también se usan en los
+          botones del header; el botón LIBROS baja a la sección de libros. Si
+          desactivás una red, solo se oculta del footer.
         </p>
         <div className="pnl-settings__social">
           {[
