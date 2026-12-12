@@ -56,4 +56,4 @@ No se eliminan para no afectar el diseño ni los enlaces actuales.
   rutas `/en` y render en servidor; no se hace de forma parcial para no duplicar
   contenido ni romper el diseño.
 - Pasarela de pago y entrega automática del PDF (sin definir).
-- Páginas legales y reemplazo de assets del clon por obra propia.
+- Reemplazo de assets del clon por obra propia.

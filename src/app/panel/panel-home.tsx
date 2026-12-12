@@ -16,6 +16,7 @@ import { PanelVideos } from "./panel-videos";
 import { PanelBooks } from "./panel-books";
 import { PanelPromos } from "./panel-promos";
 import { PanelResources } from "./panel-resources";
+import { PanelShop } from "./panel-shop";
 import { PanelSettings } from "./panel-settings";
 import {
   DEFAULT_HERO_YOUTUBE_ID,
@@ -339,6 +340,7 @@ type PanelView =
   | "libros"
   | "promos"
   | "recursos"
+  | "boton"
   | "config";
 
 export function PanelHome({
@@ -432,8 +434,15 @@ export function PanelHome({
       })(),
     },
     {
-      id: "config",
+      id: "boton",
       tag: "07",
+      title: "Botón de compra",
+      text: "El texto que cierra la oferta en la ficha, en español e inglés.",
+      count: "ES / EN",
+    },
+    {
+      id: "config",
+      tag: "08",
       title: "Configuraciones",
       text: "Títulos, fondos, imágenes del menú, Sobre mí y banners del footer.",
       count: "Textos + imágenes",
@@ -541,11 +550,15 @@ export function PanelHome({
         </section>
       ) : view === "libros" ? (
         <section className="pnl-section">
-          <PanelBooks initial={books} />
+          <PanelBooks initial={books} notes={settings.bookNotes} />
         </section>
       ) : view === "recursos" ? (
         <section className="pnl-section">
           <PanelResources initial={resources} ready={resourcesReady} />
+        </section>
+      ) : view === "boton" ? (
+        <section className="pnl-section">
+          <PanelShop initial={settings} ready={settingsReady} />
         </section>
       ) : view === "config" ? (
         <section className="pnl-section">

@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
-import { ErrorView } from "@/components/error-view";
+import { NotFoundPage } from "@/components/not-found-page";
 
 export default function DetailsError({
   error,
-  reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
@@ -14,13 +13,5 @@ export default function DetailsError({
     console.error("[details-product] Error de ruta:", error);
   }, [error]);
 
-  return (
-    <main className="flex flex-1 flex-col">
-      <ErrorView
-        onRetry={reset}
-        title="No pudimos cargar este libro"
-        message="Puede ser un problema momentáneo. Probá de nuevo o volvé al inicio."
-      />
-    </main>
-  );
+  return <NotFoundPage />;
 }

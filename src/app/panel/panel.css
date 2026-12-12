@@ -1966,3 +1966,90 @@
     animation-duration: 1600ms;
   }
 }
+
+/* Notas globales del slide 3 de la ficha de libro. */
+.pnl-book-notes {
+  margin-bottom: 1.5rem;
+  border: 2px solid var(--ink);
+  background: var(--canvas);
+}
+
+.pnl-book-notes__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid var(--ds-line-strong);
+}
+
+.pnl-book-notes__head h3 {
+  margin: 0.15rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.pnl-book-notes__body {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+}
+
+.pnl-book-notes__cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.pnl-book-notes__col {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+}
+
+.pnl-book-notes__col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pnl-book-notes__col-head h4 {
+  margin: 0;
+  font: inherit;
+}
+
+.pnl-book-notes__col-head span {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pnl-book-notes__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.4rem;
+}
+
+.pnl-book-notes__row .pnl-btn {
+  min-height: 2.4rem;
+  padding-inline: 0.7rem;
+}
+
+.pnl-book-notes__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+@media (max-width: 900px) {
+  .pnl-book-notes__cols {
+    grid-template-columns: 1fr;
+  }
+}

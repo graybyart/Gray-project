@@ -1118,11 +1118,20 @@ function openModal(root: HTMLElement, value: string, lenis: Lenis | null) {
     "aria-label",
     document.documentElement.lang === "en" ? "Close" : "Cerrar",
   );
-  closeButton.textContent = "×";
+  /* SVG en vez del glifo "×": el texto tenía bearing distinto arriba/abajo
+     y no quedaba ópticamente centrado en el círculo. */
+  closeButton.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>';
   closeButton.addEventListener("click", close);
 
   const body = document.createElement("div");
   body.className = "wb3-modal__body";
+
+  /* El marco ajusta su tamaño al vídeo/imagen; la X va en la esquina
+     superior derecha de la pantalla, como en un lightbox clásico. */
+  const frame = document.createElement("div");
+  frame.className = "wb3-modal__frame";
+  body.append(frame);
 
   if (kind === "youtube") {
     const iframe = document.createElement("iframe");
@@ -1140,7 +1149,7 @@ function openModal(root: HTMLElement, value: string, lenis: Lenis | null) {
       "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
     iframe.allowFullscreen = true;
     iframe.title = "WIND BREAKER";
-    body.append(iframe);
+    frame.append(iframe);
   } else if (kind === "tiktok") {
     const iframe = document.createElement("iframe");
     const params = new URLSearchParams({
@@ -1161,7 +1170,7 @@ function openModal(root: HTMLElement, value: string, lenis: Lenis | null) {
     iframe.allowFullscreen = true;
     iframe.title = "TikTok";
     iframe.className = "wb3-modal__iframe--tiktok";
-    body.append(iframe);
+    frame.append(iframe);
   } else if (kind === "video") {
     const video = document.createElement("video");
     video.src = source;
@@ -1169,12 +1178,12 @@ function openModal(root: HTMLElement, value: string, lenis: Lenis | null) {
     video.autoplay = true;
     video.playsInline = true;
     video.className = "wb3-pv__modal-video";
-    body.append(video);
+    frame.append(video);
   } else {
     const image = document.createElement("img");
     image.src = source;
     image.alt = "WIND BREAKER";
-    body.append(image);
+    frame.append(image);
   }
 
   overlay.append(closeButton, body);

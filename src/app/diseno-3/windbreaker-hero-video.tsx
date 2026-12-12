@@ -362,7 +362,9 @@ export function WindbreakerHeroVideo({
             aria-label={t("Cerrar vídeo")}
             onClick={() => setOpen(false)}
           >
-            ×
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
           </button>
           <div className="wb3-modal__body">
             {customVideo ? (

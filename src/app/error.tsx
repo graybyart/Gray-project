@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
-import { ErrorView } from "@/components/error-view";
+import { NotFoundPage } from "@/components/not-found-page";
 
 export default function Error({
   error,
-  reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
@@ -14,9 +13,5 @@ export default function Error({
     console.error("[app] Error de ruta:", error);
   }, [error]);
 
-  return (
-    <main className="flex flex-1 flex-col">
-      <ErrorView onRetry={reset} />
-    </main>
-  );
+  return <NotFoundPage />;
 }

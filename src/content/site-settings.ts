@@ -68,6 +68,12 @@ export type SiteSocialSettings = Record<SiteSocialId, SiteSocialLink> & {
   custom: SiteSocialCustomLink[];
 };
 
+/** Notas al pie del slide 3 de la ficha de libro, por idioma. */
+export type BookNotes = {
+  es: string[];
+  en: string[];
+};
+
 export type SiteSettings = {
   /** Color de la barra fija del menú (la lengüeta de la derecha). */
   menuBarColor: string;
@@ -75,6 +81,11 @@ export type SiteSettings = {
   whatsappPhone: string;
   /** Textos visibles del menú, por sección fija. */
   menu: SiteMenuSettings;
+  /** Texto editable del botón de compra. */
+  shop: {
+    buyLabel: string;
+    buyLabelEn: string;
+  };
   novedades: {
     title: string;
     titleEn: string;
@@ -104,6 +115,8 @@ export type SiteSettings = {
     titleColor: string;
     textColor: string;
   };
+  /** Notas al pie del slide 3, compartidas por todos los libros. */
+  bookNotes: BookNotes;
   about: {
     mode: SectionAboutMode;
     eyebrow: string;
@@ -145,6 +158,10 @@ export const siteSettingsDefaults: SiteSettings = {
     resources: { label: "Recursos", labelEn: "Resources" },
     contact: { label: "WhatsApp", labelEn: "WhatsApp" },
   },
+  shop: {
+    buyLabel: "Comprar libro completo",
+    buyLabelEn: "Buy complete book",
+  },
   novedades: {
     title: "NOVEDADES",
     titleEn: "NEWS",
@@ -171,6 +188,18 @@ export const siteSettingsDefaults: SiteSettings = {
     background: "",
     titleColor: "",
     textColor: "",
+  },
+  bookNotes: {
+    es: [
+      "Si tenés algún problema con la descarga del archivo después de la compra, contactame por redes sociales lo antes posible.",
+      "Revisá la descripción del producto antes de comprar.",
+      "Al ser un producto digital no se realizan reintegros ni devoluciones por ningún medio o plataforma de pago.",
+    ],
+    en: [
+      "If you have any trouble downloading the file after purchase, contact me on social media as soon as possible.",
+      "Check the product description before buying.",
+      "As this is a digital product, no refunds or returns are offered through any payment method or platform.",
+    ],
   },
   about: {
     mode: "video",
@@ -296,6 +325,8 @@ export function normalizeSiteSettings(value: unknown): SiteSettings {
   const footer = object(data.footer);
   const social = object(data.social);
   const menu = object(data.menu);
+  const shop = object(data.shop);
+  const bookNotes = object(data.bookNotes);
   const d = siteSettingsDefaults;
 
   const menuItem = (id: SiteMenuItemId): SiteMenuItem => {
@@ -342,6 +373,14 @@ export function normalizeSiteSettings(value: unknown): SiteSettings {
     .map(customSocialLink)
     .filter((item): item is SiteSocialCustomLink => item !== null);
 
+  const notesList = (value: unknown, fallback: string[]): string[] => {
+    if (!Array.isArray(value)) return fallback;
+    return value
+      .map((item) => text(item, "").trim().slice(0, 320))
+      .filter(Boolean)
+      .slice(0, 6);
+  };
+
   return {
     menuBarColor: text(data.menuBarColor, d.menuBarColor),
     whatsappPhone:
@@ -349,6 +388,14 @@ export function normalizeSiteSettings(value: unknown): SiteSettings {
     menu: Object.fromEntries(
       siteMenuItemIds.map((id) => [id, menuItem(id)]),
     ) as SiteMenuSettings,
+    shop: {
+      buyLabel:
+        text(shop.buyLabel, d.shop.buyLabel).trim().slice(0, 60) ||
+        d.shop.buyLabel,
+      buyLabelEn:
+        text(shop.buyLabelEn, d.shop.buyLabelEn).trim().slice(0, 60) ||
+        d.shop.buyLabelEn,
+    },
     novedades: {
       title: text(novedades.title, d.novedades.title),
       titleEn: text(novedades.titleEn, d.novedades.titleEn),
@@ -375,6 +422,10 @@ export function normalizeSiteSettings(value: unknown): SiteSettings {
       background: text(libros.background, d.libros.background),
       titleColor: color(libros.titleColor),
       textColor: color(libros.textColor),
+    },
+    bookNotes: {
+      es: notesList(bookNotes.es, d.bookNotes.es),
+      en: notesList(bookNotes.en, d.bookNotes.en),
     },
     about: {
       mode: about.mode === "carousel" ? "carousel" : "video",

@@ -1019,6 +1019,17 @@ html.lenis body {
   place-items: center;
 }
 
+/* El marco mide lo mismo que el vídeo: la X se ancla a su esquina. */
+.wb3-modal__frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  max-height: 86vh;
+}
+
 .wb3-modal__body iframe {
   width: min(1100px, 92vw);
   aspect-ratio: 16 / 9;
@@ -1038,18 +1049,41 @@ html.lenis body {
   object-fit: contain;
 }
 
-.wb3-modal__close {
+.wb3 button.wb3-modal__close {
   position: absolute;
-  top: 18px;
-  right: 22px;
-  width: 44px;
-  height: 44px;
-  font-size: 34px;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  font-size: 32px;
   line-height: 1;
   color: #fff;
-  background: transparent;
-  border: 0;
+  background: rgb(0 0 0 / 0.66);
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 999px;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.44);
   cursor: pointer;
+}
+
+.wb3 button.wb3-modal__close:hover,
+.wb3 button.wb3-modal__close:focus-visible {
+  color: #fff;
+  background: #000;
+  border-color: #fff;
+}
+
+.wb3 button.wb3-modal__close svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
 }
 
 

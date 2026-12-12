@@ -16,6 +16,7 @@ import {
   type ExclusiveVideoRecord,
 } from "@/content/exclusive-videos";
 import { createSupabaseAdmin } from "@/lib/supabase/client";
+import { isTikTokShortUrl, resolveTikTokShortUrl } from "@/lib/tiktok";
 
 export {
   exclusiveVideoDefaults,
@@ -200,9 +201,21 @@ export async function saveExclusiveVideo(
 
   const supabase = createSupabaseAdmin();
   const posterUrl = normalizeMediaUrl(input.posterUrl);
-  const videoUrl = normalizeMediaUrl(input.videoUrl);
+  let videoUrl = normalizeMediaUrl(input.videoUrl);
   const poster = input.poster ?? null;
   const video = input.video ?? null;
+
+  /* Los enlaces que copia la app de TikTok son cortos: se resuelven una vez,
+     al guardar, para que la home reciba la URL canónica con el ID. */
+  if (!video && videoUrl && isTikTokShortUrl(videoUrl)) {
+    const resolved = await resolveTikTokShortUrl(videoUrl);
+    if (!resolved) {
+      throw new Error(
+        "No se pudo resolver el enlace corto de TikTok. Abrí el vídeo en TikTok y copiá el enlace completo.",
+      );
+    }
+    videoUrl = resolved;
+  }
 
   const patch: Record<string, unknown> = {
     poster_url: posterUrl,

@@ -185,3 +185,13 @@ body:has(.not-found-page) .site-footer {
     translate: 0 48px;
   }
 }
+
+/* Variante para error boundaries dentro de un layout con footer propio. */
+.d3-404--embedded {
+  min-height: 0;
+}
+
+.d3-404--embedded .d3-404__main {
+  min-height: 60dvh;
+  padding-top: clamp(72px, 10vw, 120px);
+}

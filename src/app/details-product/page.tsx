@@ -41,6 +41,8 @@ export default async function DetailsProductPage() {
         <DetailsProductView
           menu={settings.menu}
           whatsappPhone={settings.whatsappPhone}
+          buyLabel={settings.shop.buyLabel}
+          buyLabelEn={settings.shop.buyLabelEn}
         />
       </Suspense>
     </>

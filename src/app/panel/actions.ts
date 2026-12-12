@@ -1388,6 +1388,7 @@ export async function saveSiteSettings(formData: FormData): Promise<PanelResult>
       ? whatsappDigits || currentSettings.whatsappPhone
       : currentSettings.whatsappPhone,
     menu,
+    shop: currentSettings.shop,
     novedades: {
       title: read("novedadesTitle", 120),
       titleEn: read("novedadesTitleEn", 120),
@@ -1435,6 +1436,7 @@ export async function saveSiteSettings(formData: FormData): Promise<PanelResult>
           : readColor("librosTextColor")
         : currentSettings.libros.textColor,
     },
+    bookNotes: currentSettings.bookNotes,
     about: {
       mode: formData.get("aboutMode") === "carousel" ? "carousel" : "video",
       eyebrow: read("aboutEyebrow", 120),
@@ -1492,6 +1494,42 @@ export async function saveSiteSettings(formData: FormData): Promise<PanelResult>
   }
 }
 
+export async function saveBookNotes(formData: FormData): Promise<PanelResult> {
+  if (!(await isPanelAdmin())) {
+    return { ok: false, message: "La sesión caducó. Vuelve a entrar." };
+  }
+
+  const parseNotes = (name: string): string[] => {
+    const raw = String(formData.get(name) ?? "");
+    try {
+      const list: unknown = JSON.parse(raw);
+      if (!Array.isArray(list)) return [];
+      return list
+        .map((item) => String(item).trim().slice(0, 320))
+        .filter(Boolean)
+        .slice(0, 6);
+    } catch {
+      return [];
+    }
+  };
+
+  try {
+    const current = await readSiteSettingsRecord();
+    await saveSiteSettingsRecord({
+      ...current,
+      bookNotes: {
+        es: parseNotes("notesEs"),
+        en: parseNotes("notesEn"),
+      },
+    });
+    revalidateHome();
+    revalidatePath("/details-product", "layout");
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: settingsStorageMessage(error) };
+  }
+}
+
 export async function saveSiteMedia(formData: FormData): Promise<PanelResult> {
   if (!(await isPanelAdmin())) {
     return { ok: false, message: "La sesión caducó. Vuelve a entrar." };
@@ -1531,11 +1569,7 @@ export async function saveSiteMedia(formData: FormData): Promise<PanelResult> {
 function faviconTypeFromFile(file: File): string | null {
   const name = file.name.toLowerCase();
   if (file.type === "image/png" || name.endsWith(".png")) return "image/png";
-  if (
-    file.type === "image/jpeg" ||
-    name.endsWith(".jpg") ||
-    name.endsWith(".jpeg")
-  ) {
+  if (file.type === "image/jpeg" || name.endsWith(".jpg") || name.endsWith(".jpeg")) {
     return "image/jpeg";
   }
   if (file.type === "image/svg+xml" || name.endsWith(".svg")) {
@@ -1644,6 +1678,50 @@ export async function saveFooterBannerLink(
       settings.footer.banner2Href = href;
     }
     await saveSiteSettingsRecord(settings);
+    revalidateHome();
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: settingsStorageMessage(error) };
+  }
+}
+
+
+/* -------------------------------------------------------------------------- */
+/* Botón de compra                                                            */
+/* -------------------------------------------------------------------------- */
+
+/** Guarda el texto del botón de compra (ES/EN) que se muestra en la ficha. */
+export async function saveShopSettings(
+  formData: FormData,
+): Promise<PanelResult> {
+  if (!(await isPanelAdmin())) {
+    return { ok: false, message: "La sesión caducó. Vuelve a entrar." };
+  }
+
+  const buyLabel = String(formData.get("buyLabel") ?? "")
+    .trim()
+    .slice(0, 60);
+  const buyLabelEn = String(formData.get("buyLabelEn") ?? "")
+    .trim()
+    .slice(0, 60);
+
+  if (!buyLabel) {
+    return { ok: false, message: "Escribe el texto del botón en español." };
+  }
+
+  try {
+    const current = await readSiteSettingsRecord();
+    const settings = normalizeSiteSettings({
+      ...current,
+      shop: {
+        ...current.shop,
+        buyLabel,
+        buyLabelEn: buyLabelEn || current.shop.buyLabelEn,
+      },
+    });
+
+    await saveSiteSettingsRecord(settings);
+    revalidatePath("/details-product", "layout");
     revalidateHome();
     return { ok: true };
   } catch (error) {

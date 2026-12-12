@@ -151,6 +151,8 @@ Leer el `SKILL.md` solo cuando la tarea coincida. El detalle vive en `rules/` o 
   llega streaming; las peticiones siguientes devuelven **404**. Es el
   comportamiento de App-Shell ISR de `cacheComponents` en Next 16, no un bug.
   No se "arregla" con `dynamicParams`, que está eliminado en esta versión.
+- **Errores de ruta:** los `error.tsx` muestran el 404 de Diseño 3
+  (`NotFoundPage`), no el antiguo “Algo salió mal”. Mantener esa convención.
 
 ## Contenido
 

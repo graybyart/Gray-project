@@ -34,7 +34,7 @@ export default function GlobalError({
               opacity: 0.6,
             }}
           >
-            Error
+            Error 404
           </p>
           <h1
             style={{
@@ -44,10 +44,11 @@ export default function GlobalError({
               textTransform: "uppercase",
             }}
           >
-            Algo salió mal
+            Esta página no existe
           </h1>
           <p style={{ margin: "20px 0 0", lineHeight: 1.6, opacity: 0.75 }}>
-            No pudimos cargar el sitio. Probá de nuevo en unos segundos.
+            La dirección no está disponible o la página se retiró. Volvé al
+            inicio e intentá de nuevo.
           </p>
           <div style={{ display: "flex", gap: "12px", marginTop: "28px" }}>
             <button

@@ -20,7 +20,8 @@ import {
   type BookMediaType,
   type BookRecord,
 } from "@/content/books";
-import { deleteBook, moveBook, saveBook } from "./actions";
+import { deleteBook, moveBook, saveBook, saveBookNotes } from "./actions";
+import type { BookNotes } from "@/content/site-settings";
 
 type Notice = { tone: "ok" | "error"; text: string } | null;
 
@@ -1319,6 +1320,10 @@ function BookCard({
                 Se muestra al final de la ficha. Los temas del libro se añaden
                 automáticamente; aquí puedes sumar otros.
               </p>
+              <p className="pnl-hint">
+                Las notas al pie (descarga, compra y devoluciones) se editan una
+                vez para todos los libros, en la sección Libros.
+              </p>
 
               <label className="pnl-field">
                 <span>Rótulo</span>
@@ -1648,7 +1653,150 @@ function summaryOf(
   );
 }
 
-export function PanelBooks({ initial }: { initial: BookRecord[] }) {
+function BookNotesEditor({ initial }: { initial: BookNotes }) {
+  const [es, setEs] = useState(initial.es);
+  const [en, setEn] = useState(initial.en);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+
+  const update = (lang: "es" | "en", index: number, value: string) => {
+    const setter = lang === "es" ? setEs : setEn;
+    setter((current) =>
+      current.map((item, itemIndex) => (itemIndex === index ? value : item)),
+    );
+  };
+
+  const add = (lang: "es" | "en") => {
+    const setter = lang === "es" ? setEs : setEn;
+    setter((current) => (current.length >= 6 ? current : [...current, ""]));
+  };
+
+  const remove = (lang: "es" | "en", index: number) => {
+    const setter = lang === "es" ? setEs : setEn;
+    setter((current) => current.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  const onSave = async (formData: FormData) => {
+    setSaving(true);
+    setNotice(null);
+    const result = await saveBookNotes(formData);
+    setSaving(false);
+    setNotice(
+      result.ok
+        ? { tone: "ok", text: "Notas guardadas." }
+        : { tone: "error", text: result.message },
+    );
+  };
+
+  const columns = [
+    {
+      id: "es" as const,
+      title: "Español",
+      placeholder: "Nota en español",
+      notes: es,
+    },
+    {
+      id: "en" as const,
+      title: "English",
+      placeholder: "Note in English",
+      notes: en,
+    },
+  ];
+
+  return (
+    <section className="pnl-book-notes" aria-labelledby="pnl-book-notes-title">
+      <div className="pnl-book-notes__head">
+        <div>
+          <p className="pnl-kicker">Slide 3 · ficha de libro</p>
+          <h3 id="pnl-book-notes-title">Notas al pie · todos los libros</h3>
+        </div>
+        <span className="pnl-hint">ES / EN</span>
+      </div>
+
+      <form action={onSave} className="pnl-book-notes__body">
+        <input type="hidden" name="notesEs" value={JSON.stringify(es)} />
+        <input type="hidden" name="notesEn" value={JSON.stringify(en)} />
+
+        <p className="pnl-hint">
+          Se muestran como bullets al final de la oferta, en la ficha de
+          cualquier libro. Podés dejar una lista vacía para ocultarlas.
+        </p>
+
+        <div className="pnl-book-notes__cols">
+          {columns.map((column) => (
+            <div className="pnl-book-notes__col" key={column.id}>
+              <div className="pnl-book-notes__col-head">
+                <h4>{column.title}</h4>
+                <span>{column.notes.length}/6</span>
+              </div>
+
+              {column.notes.length === 0 ? (
+                <p className="pnl-hint">Sin notas: la lista no se muestra.</p>
+              ) : (
+                column.notes.map((note, index) => (
+                  <div
+                    className="pnl-book-notes__row"
+                    key={`${column.id}-${index}`}
+                  >
+                    <textarea
+                      className="pnl-books__textarea"
+                      value={note}
+                      onChange={(event) =>
+                        update(column.id, index, event.target.value)
+                      }
+                      maxLength={320}
+                      rows={2}
+                      placeholder={column.placeholder}
+                      aria-label={`${column.title} · nota ${index + 1}`}
+                    />
+                    <button
+                      type="button"
+                      className="pnl-btn pnl-btn--ghost pnl-btn--small"
+                      onClick={() => remove(column.id, index)}
+                      aria-label={`Quitar ${column.title} nota ${index + 1}`}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))
+              )}
+
+              {column.notes.length < 6 ? (
+                <button
+                  type="button"
+                  className="pnl-btn pnl-btn--ghost pnl-btn--small"
+                  onClick={() => add(column.id)}
+                >
+                  + Añadir nota
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+
+        <div className="pnl-book-notes__actions">
+          <button
+            type="submit"
+            className="pnl-btn pnl-btn--solid"
+            disabled={saving}
+          >
+            {saving ? "Guardando…" : "Guardar notas"}
+          </button>
+          {notice ? (
+            <p
+              className={`pnl-notice pnl-notice--${notice.tone}`}
+              role="status"
+            >
+              {notice.text}
+            </p>
+          ) : null}
+        </div>
+      </form>
+    </section>
+  );
+}
+
+export function PanelBooks({ initial, notes }: { initial: BookRecord[]; notes: BookNotes }) {
   const counter = useRef(0);
   const [items, setItems] = useState<Item[]>(() => initial.map(toItem));
   const [summaries, setSummaries] = useState<Record<string, SavedBookInfo>>({});
@@ -1799,6 +1947,8 @@ export function PanelBooks({ initial }: { initial: BookRecord[] }) {
           Portada {bookCoverRatio} · {bookCoverSize}.
         </p>
       </div>
+
+      <BookNotesEditor initial={notes} />
 
       {notice ? (
         <p className={`pnl-notice pnl-notice--${notice.tone}`} role="status">

@@ -21,6 +21,7 @@ import {
 import { localizeLibro, localizeLibros } from "@/content/libros-i18n";
 import {
   siteSettingsDefaults,
+  type BookNotes,
   type SiteMenuSettings,
 } from "@/content/site-settings";
 import { pick, useLang } from "@/lib/i18n";
@@ -397,6 +398,9 @@ export function DetailsProductView({
   isArgentina = false,
   menu = siteSettingsDefaults.menu,
   whatsappPhone = siteSettingsDefaults.whatsappPhone,
+  buyLabel = siteSettingsDefaults.shop.buyLabel,
+  buyLabelEn = siteSettingsDefaults.shop.buyLabelEn,
+  bookNotes = siteSettingsDefaults.bookNotes,
 }: {
   initialBook?: BookDetailData | null;
   /** Precio y link de venta según el país (lo resuelve el servidor). */
@@ -405,9 +409,15 @@ export function DetailsProductView({
   menu?: SiteMenuSettings;
   /** Número de WhatsApp configurado en el panel. */
   whatsappPhone?: string;
+  /** Texto editable del botón de compra. */
+  buyLabel?: string;
+  buyLabelEn?: string;
+  /** Notas al pie del slide 3, en ambos idiomas. */
+  bookNotes?: BookNotes;
 }) {
   const searchParams = useSearchParams();
   const { lang, t } = useLang();
+  const notes = lang === "en" ? bookNotes.en : bookNotes.es;
   const slug = initialBook?.slug ?? searchParams.get("product") ?? "";
   const libroBase = initialBook
     ? undefined
@@ -550,6 +560,8 @@ export function DetailsProductView({
   const endPrice = isArgentina
     ? endPriceArs || endPriceUsd
     : endPriceUsd || endPriceArs;
+  const buyText =
+    pick(lang, buyLabel, buyLabelEn).trim() || t("Comprar libro completo");
   const hasBuyLink = Boolean(
     initialBook?.end.buyUrlArs || initialBook?.end.buyUrlUsd,
   );
@@ -731,7 +743,7 @@ export function DetailsProductView({
                   aria-haspopup="dialog"
                   onClick={openCheckout}
                 >
-                  {t("Comprar libro completo")}
+                  {buyText}
                   <span aria-hidden>→</span>
                 </button>
               ) : hasBuyLink ? (
@@ -741,12 +753,12 @@ export function DetailsProductView({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {t("Comprar libro completo")}
+                  {buyText}
                   <span aria-hidden>→</span>
                 </a>
               ) : (
                 <button type="button" className="d3p-btn" disabled>
-                  {t("Comprar libro completo")}
+                  {buyText}
                   <span aria-hidden>→</span>
                 </button>
               )}
@@ -762,35 +774,23 @@ export function DetailsProductView({
               </p>
             ) : null}
 
-            <ul className="d3p-offer__notes">
-              <li>
-                {t(
-                  "Si tenés algún problema con la descarga del archivo después de la compra, contactame por redes sociales lo antes posible.",
-                )}
-              </li>
-              <li>{t("Revisá la descripción del producto antes de comprar.")}</li>
-              <li>
-                {t(
-                  "Al ser un producto digital no se realizan reintegros ni devoluciones por ningún medio o plataforma de pago.",
-                )}
-              </li>
-            </ul>
+            {notes.length > 0 ? (
+              <ul className="d3p-offer__notes">
+                {notes.map((note, index) => (
+                  <li key={`${note}-${index}`}>{note}</li>
+                ))}
+              </ul>
+            ) : null}
           </div>
 
           {/* En tablet estas notas salen de la columna y van centradas debajo. */}
-          <ul className="d3p-offer__notes d3p-offer__notes--outside">
-            <li>
-              {t(
-                "Si tenés algún problema con la descarga del archivo después de la compra, contactame por redes sociales lo antes posible.",
-              )}
-            </li>
-            <li>{t("Revisá la descripción del producto antes de comprar.")}</li>
-            <li>
-              {t(
-                "Al ser un producto digital no se realizan reintegros ni devoluciones por ningún medio o plataforma de pago.",
-              )}
-            </li>
-          </ul>
+          {notes.length > 0 ? (
+            <ul className="d3p-offer__notes d3p-offer__notes--outside">
+              {notes.map((note, index) => (
+                <li key={`${note}-${index}`}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
 
           <nav className="d3p-menu" aria-label={t("Menú del sitio")}>
             <p className="d3p-menu__kicker">{t("Menú")}</p>
