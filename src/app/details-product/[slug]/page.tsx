@@ -81,6 +81,7 @@ export default async function BookDetailPage({
           whatsappPhone={settings.whatsappPhone}
           buyLabel={settings.shop.buyLabel}
           buyLabelEn={settings.shop.buyLabelEn}
+          bookNotes={settings.bookNotes}
           initialBook={{
             slug: book.slug,
             title: book.title,

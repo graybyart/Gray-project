@@ -43,6 +43,7 @@ export default async function DetailsProductPage() {
           whatsappPhone={settings.whatsappPhone}
           buyLabel={settings.shop.buyLabel}
           buyLabelEn={settings.shop.buyLabelEn}
+          bookNotes={settings.bookNotes}
         />
       </Suspense>
     </>

@@ -7,6 +7,58 @@ import { createPortal } from "react-dom";
 import { pick, useLang } from "@/lib/i18n";
 import "./whop-checkout.css";
 
+/** Carga del checkout: diseño mínimo de GRAYBY, sin precio todavía. */
+function CheckoutLoading({
+  bookTitle,
+  lang,
+}: {
+  bookTitle: string;
+  lang: "es" | "en";
+}) {
+  return (
+    <div className="whop-loading" role="status" aria-live="polite">
+      <p className="whop-loading__wordmark">
+        GRAY<b>BY</b>
+      </p>
+      <div className="whop-loading__rule" aria-hidden="true" />
+
+      <p className="whop-loading__title">
+        {pick(lang, "Preparando el pago", "Preparing payment")}
+      </p>
+      <p className="whop-loading__hint">
+        {pick(lang, "No cierres esta ventana.", "Do not close this window.")}
+      </p>
+
+      <div className="whop-loading__dots" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+
+      <div className="whop-loading__product">
+        <div>
+          <b>{bookTitle || pick(lang, "Libro digital", "Digital book")}</b>
+          <small>{pick(lang, "Libro digital · PDF", "Digital book · PDF")}</small>
+        </div>
+      </div>
+
+      <p className="whop-loading__fine">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <rect x="5" y="10" width="14" height="10" rx="1.5" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+        </svg>
+        {pick(lang, "Procesado por Whop · conexión segura", "Processed by Whop · secure connection")}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Checkout de Whop dentro de la ficha.
  *
@@ -64,6 +116,9 @@ export function WhopCheckoutModal({
     >
       <div className="whop-checkout-modal__panel">
         <div className="whop-checkout-modal__bar">
+          <span className="whop-checkout-modal__step">
+            {pick(lang, "Pago seguro", "Secure payment")}
+          </span>
           <button
             ref={closeRef}
             type="button"
@@ -85,11 +140,7 @@ export function WhopCheckoutModal({
             plan={planId}
             metadata={{ book_slug: bookSlug }}
             returnUrl={returnUrl}
-            fallback={
-              <p className="whop-checkout-modal__status">
-                {pick(lang, "Preparando el checkout…", "Preparing checkout…")}
-              </p>
-            }
+            fallback={<CheckoutLoading bookTitle={bookTitle} lang={lang} />}
           >
             <CheckoutElement />
           </Checkout>

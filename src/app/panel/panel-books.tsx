@@ -1755,7 +1755,7 @@ function BookNotesEditor({ initial }: { initial: BookNotes }) {
                       onClick={() => remove(column.id, index)}
                       aria-label={`Quitar ${column.title} nota ${index + 1}`}
                     >
-                      ×
+                      Quitar
                     </button>
                   </div>
                 ))

@@ -25,6 +25,8 @@
   --ds-red: #bb0702;
   --ds-orange: #ff7800;
   --ds-yellow: #fcf6bd;
+  /** Amarillo de marca (logo GRAYBY y acentos). */
+  --ds-brand: #ffd400;
   /** Campo y lunar del patrón de imprenta del hero diseño 2. */
   --ds-slant-field: #f0f050;
   --ds-slant-dot: #f8f86a;
