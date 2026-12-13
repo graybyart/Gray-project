@@ -48,7 +48,7 @@ export async function GET(
     }
     if (!video) {
       const response = new Response(bytes, { headers });
-      writeEdgeCache(request, response);
+      await writeEdgeCache(request, response);
       return response;
     }
 

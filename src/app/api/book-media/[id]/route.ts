@@ -35,7 +35,7 @@ export async function GET(
       const response = new Response(bytes, {
         headers: { ...headers, "Content-Length": String(total) },
       });
-      writeEdgeCache(request, response);
+      await writeEdgeCache(request, response);
       return response;
     }
 

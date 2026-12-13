@@ -77,6 +77,6 @@ export async function GET(
   }
 
   const response = new Response(new Uint8Array(file.bytes), { headers });
-  writeEdgeCache(request, response);
+  await writeEdgeCache(request, response);
   return response;
 }

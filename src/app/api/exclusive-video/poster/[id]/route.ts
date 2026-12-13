@@ -27,7 +27,7 @@ export async function GET(
         "Cache-Control": "public, max-age=31536000, immutable",
       },
     });
-    writeEdgeCache(request, response);
+    await writeEdgeCache(request, response);
     return response;
   } catch {
     return new Response("Imagen no disponible", { status: 404 });

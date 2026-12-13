@@ -31,10 +31,10 @@ export async function readEdgeCache(
   }
 }
 
-export function writeEdgeCache(
+export async function writeEdgeCache(
   request: Request,
   response: Response,
-): void {
+): Promise<void> {
   if (
     request.method !== "GET" ||
     request.headers.has("range") ||
@@ -44,5 +44,5 @@ export function writeEdgeCache(
   }
   const cache = edgeCache();
   if (!cache) return;
-  void cache.put(request, response.clone()).catch(() => {});
+  await cache.put(request, response.clone()).catch(() => {});
 }
