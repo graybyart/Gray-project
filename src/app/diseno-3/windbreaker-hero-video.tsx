@@ -13,61 +13,6 @@ type WindbreakerHeroVideoProps = {
 
 const EMBED = "https://www.youtube.com/embed";
 
-type YTPlayer = {
-  mute: () => void;
-  playVideo: () => void;
-  pauseVideo: () => void;
-  destroy: () => void;
-};
-
-type YTEvent = { target: YTPlayer; data: number };
-
-type YouTubeApi = {
-  Player: new (
-    element: HTMLElement,
-    options: {
-      videoId: string;
-      playerVars: Record<string, string | number>;
-      events: {
-        onReady: (event: YTEvent) => void;
-        onStateChange: (event: YTEvent) => void;
-      };
-    },
-  ) => YTPlayer;
-};
-
-let youtubeApi: Promise<YouTubeApi> | null = null;
-
-/** Carga la IFrame API de YouTube una sola vez. */
-function loadYouTubeApi(): Promise<YouTubeApi> {
-  if (youtubeApi) return youtubeApi;
-
-  youtubeApi = new Promise<YouTubeApi>((resolve) => {
-    const scope = window as Window & {
-      YT?: YouTubeApi;
-      onYouTubeIframeAPIReady?: () => void;
-    };
-
-    if (scope.YT?.Player) {
-      resolve(scope.YT);
-      return;
-    }
-
-    const previous = scope.onYouTubeIframeAPIReady;
-    scope.onYouTubeIframeAPIReady = () => {
-      previous?.();
-      if (scope.YT) resolve(scope.YT);
-    };
-
-    const script = document.createElement("script");
-    script.src = "https://www.youtube.com/iframe_api";
-    script.async = true;
-    document.head.append(script);
-  });
-
-  return youtubeApi;
-}
-
 /**
  * PV en la esquina inferior derecha del héroe, como el de diseño 2.
  * Va posicionado sobre la primera pantalla y se desplaza con la página.
@@ -78,10 +23,7 @@ export function WindbreakerHeroVideo({
 }: WindbreakerHeroVideoProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const hostRef = useRef<HTMLSpanElement>(null);
-  const playerRef = useRef<YTPlayer | null>(null);
 
   const customVideo = Boolean(config?.hasVideoFile);
   const activeYoutube = config?.youtubeId || videoId;
@@ -103,7 +45,6 @@ export function WindbreakerHeroVideo({
 
     let mode: Mode = "fixed-desktop";
     let frame = 0;
-    let idle = 0;
     let lastWidth = window.innerWidth;
 
     const clearStyles = () => {
@@ -122,14 +63,6 @@ export function WindbreakerHeroVideo({
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
       const fits = hero.getBoundingClientRect().height <= viewportHeight;
       return fits ? "absolute" : "fixed-mobile";
-    };
-
-    const pauseWhileScrolling = () => {
-      playerRef.current?.pauseVideo();
-      window.clearTimeout(idle);
-      idle = window.setTimeout(() => {
-        playerRef.current?.playVideo();
-      }, 220);
     };
 
     /* Dentro del documento, en el borde inferior del hero. Así el scroll
@@ -184,7 +117,6 @@ export function WindbreakerHeroVideo({
     };
 
     const onScroll = () => {
-      if (mode !== "fixed-desktop") pauseWhileScrolling();
       if (mode === "absolute") return;
       if (frame) return;
       frame = window.requestAnimationFrame(updateFixed);
@@ -211,7 +143,6 @@ export function WindbreakerHeroVideo({
     document.fonts?.ready.then(applyMode).catch(() => {});
 
     return () => {
-      window.clearTimeout(idle);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       if (frame) window.cancelAnimationFrame(frame);
@@ -219,58 +150,9 @@ export function WindbreakerHeroVideo({
     };
   }, []);
 
-  /* Reproductor mudo en bucle. La portada tapa el reproductor hasta que
-     YouTube confirma que está reproduciendo: así nunca se ven su título ni
-     su logo. */
-  useEffect(() => {
-    if (customVideo) return;
-    const host = hostRef.current;
-    if (!host) return;
-    if (!activeYoutube) return;
-
-    let player: YTPlayer | null = null;
-    let cancelled = false;
-    const container = document.createElement("div");
-    container.className = "wb3-pv__player";
-    host.append(container);
-
-    loadYouTubeApi().then((YT) => {
-      if (cancelled) return;
-      player = new YT.Player(container, {
-        videoId: activeYoutube,
-        playerVars: {
-          autoplay: 1,
-          mute: 1,
-          loop: 1,
-          playlist: activeYoutube,
-          controls: 0,
-          fs: 0,
-          cc_load_policy: 0,
-          modestbranding: 1,
-          rel: 0,
-          playsinline: 1,
-          disablekb: 1,
-          iv_load_policy: 3,
-        },
-        events: {
-          onReady: (event) => {
-            playerRef.current = event.target;
-            event.target.mute();
-            event.target.playVideo();
-          },
-          onStateChange: (event) => setPlaying(event.data === 1),
-        },
-      });
-    });
-
-    return () => {
-      cancelled = true;
-      playerRef.current = null;
-      player?.destroy();
-      container.remove();
-    };
-  }, [activeYoutube, customVideo]);
-
+  /* El vídeo de YouTube no se carga hasta abrir el modal. La tarjeta del
+     héroe muestra solo el póster, así no descargamos la IFrame API ni el
+     reproductor en la primera visita. */
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -313,14 +195,8 @@ export function WindbreakerHeroVideo({
             />
           ) : (
             <>
-              <span
-                ref={hostRef}
-                className="wb3-pv__media"
-                aria-hidden="true"
-              />
               <img
                 className="wb3-pv__poster"
-                data-playing={playing}
                 src={`https://i.ytimg.com/vi/${activeYoutube}/maxresdefault.jpg`}
                 alt=""
                 onError={(event) => {

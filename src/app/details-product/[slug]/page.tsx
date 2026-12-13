@@ -1,11 +1,27 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { readBookBySlugPublic } from "@/lib/books";
+import { readBookBySlugPublic, readBooks } from "@/lib/books";
 import { readSiteSettings } from "@/lib/site-settings";
 import { site } from "@/config/site";
 import { JsonLd, bookJsonLd } from "@/components/seo/json-ld";
 import { DetailsProductView } from "../details-product-d3";
+
+/** Prerenderiza las fichas conocidas; las nuevas usan el shell y se cachean. */
+export async function generateStaticParams() {
+  try {
+    const books = await readBooks();
+    if (books.length > 0) {
+      return books.map((book) => ({ slug: book.slug }));
+    }
+  } catch {
+    /* En build sin Supabase se usa el fallback de abajo. */
+  }
+  return [{ slug: "window-seat" }];
+}
+
+export const revalidate = 120;
+
 
 function DetailFallback() {
   return <div className="min-h-[50dvh] bg-canvas" aria-hidden="true" />;

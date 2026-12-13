@@ -657,7 +657,6 @@ export function DetailsProductView({
                           src={media.src}
                           muted
                           loop
-                          autoPlay
                           playsInline
                           preload="metadata"
                           tabIndex={-1}
