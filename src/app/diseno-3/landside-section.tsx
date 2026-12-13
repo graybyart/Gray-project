@@ -431,7 +431,7 @@ export function LandsideSection({
                       setTagOpen(true);
                     }}
                   >
-                    <img src={item.img} alt={item.name} draggable={false} />
+                    <img src={item.img} alt={item.name} draggable={false} loading="lazy" decoding="async" />
                     {item.discount ? (
                       <span className="wb3-ls__discount">
                         −{item.discount}%
@@ -500,7 +500,7 @@ export function LandsideSection({
                   }
                 >
                     <span className="wb3-ls__grid-media">
-                      <img src={item.img} alt={item.name} />
+                      <img src={item.img} alt={item.name} loading="lazy" decoding="async" />
                       {item.discount ? (
                         <span className="wb3-ls__discount">
                           −{item.discount}%

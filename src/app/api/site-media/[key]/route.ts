@@ -23,7 +23,7 @@ function fallbackFor(key: string): string | null {
     return "/media/logo-alternative/logo-gris.png";
   }
   if (key === siteMediaKeys.logos.round) {
-    return "/media/marca/logo.png";
+    return "/media/marca/logo.png?v=20261213";
   }
   if (siteMediaKeys.menu.includes(key as (typeof siteMediaKeys.menu)[number])) {
     const number = key.replace("menu-", "").padStart(2, "0");

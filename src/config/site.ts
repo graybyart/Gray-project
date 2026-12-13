@@ -85,8 +85,8 @@ export const site = {
    */
   whatsappPhone,
 
-  /** Logo oficial: `public/media/marca/logo.png`. */
-  logoSrc: "/media/marca/logo.png",
+  /** Logo oficial: `public/media/marca/logo.png?v=20261213`. */
+  logoSrc: "/media/marca/logo.png?v=20261213",
 
   /** Logo navbar diseño 3: `public/media/marca/logo-secundario.png`. */
   logoSecondarySrc: "/media/marca/logo-secundario.png",

@@ -165,7 +165,7 @@ export function Cover2KillBlueStrip() {
 
         <div className="cover-2-kb-strip__logo">
           <Image
-            src="/media/marca/logo.png"
+            src="/media/marca/logo.png?v=20261213"
             alt={site.name}
             width={2097}
             height={2097}
