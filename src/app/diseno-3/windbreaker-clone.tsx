@@ -586,12 +586,10 @@ export function WindbreakerClone({
     setLetterTitle(
       root.querySelector(".wb3-news__title"),
       isEn ? settings.novedades.titleEn : settings.novedades.title,
-      "wb3-news__title-letter",
     );
     setLetterTitle(
       root.querySelector(".p-top_staff-title__inner"),
       videosTitle,
-      "p-top_staff-title__item",
     );
 
     const subtitle = root.querySelector(".wb3-videos__subtitle");
@@ -1190,7 +1188,7 @@ function openModal(root: HTMLElement, value: string, lenis: Lenis | null) {
     iframe.allow =
       "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
     iframe.allowFullscreen = true;
-    iframe.title = "WIND BREAKER";
+    iframe.title = "GRAYBY";
     frame.append(iframe);
   } else if (kind === "tiktok") {
     const iframe = document.createElement("iframe");
@@ -1224,7 +1222,7 @@ function openModal(root: HTMLElement, value: string, lenis: Lenis | null) {
   } else {
     const image = document.createElement("img");
     image.src = source;
-    image.alt = "WIND BREAKER";
+    image.alt = "GRAYBY";
     frame.append(image);
   }
 

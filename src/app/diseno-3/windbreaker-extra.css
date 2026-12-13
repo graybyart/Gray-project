@@ -1469,3 +1469,45 @@ html.lenis body {
     transition: none !important;
   }
 }
+
+
+/* Títulos completos (sin separar letras) para que Google los lea como
+   palabras. La animación se aplica al bloque entero. */
+.wb3 .wb3-news__title.js-animation,
+.wb3 .p-top_staff-title.js-animation .p-top_staff-title__inner {
+  opacity: 0;
+  transform: translateX(-1.875rem);
+  transition:
+    opacity 0.45s ease-out,
+    transform 0.45s cubic-bezier(0, 0.55, 0.45, 1);
+}
+
+.wb3 .wb3-news__title.js-animation.is-active,
+.wb3 .p-top_staff-title.js-animation.is-active .p-top_staff-title__inner {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.wb3 .p-top_staff-title__inner {
+  font-family: "Anton", "M PLUS 1p", "Meiryo", "ＭＳ Ｐゴシック", sans-serif;
+  font-size: 7.5rem;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+@media only screen and (max-width: 767px) {
+  .wb3 .p-top_staff-title__inner {
+    font-size: 3.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb3 .wb3-news__title.js-animation,
+  .wb3 .p-top_staff-title.js-animation .p-top_staff-title__inner {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

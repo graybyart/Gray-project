@@ -22,110 +22,19 @@ type LetterTitleProps = {
 };
 
 /** Render de React para un título agrupado por palabras. */
-export function LetterTitle({
-  title,
-  letterClassName,
-  baseDelay = 0.05,
-  stepDelay = 0.05,
-}: LetterTitleProps) {
-  const words = splitTitleWords(title);
-
-  return (
-    <>
-      {words.map((word, wordIndex) => {
-        const startIndex = words
-          .slice(0, wordIndex)
-          .reduce((total, previous) => total + Array.from(previous).length + 1, 0);
-
-        return (
-          <Fragment key={`${word}-${wordIndex}`}>
-            {wordIndex > 0 ? " " : null}
-            <span className={LETTER_WORD_CLASS}>
-              {Array.from(word).map((char, charIndex) => {
-                const index = startIndex + charIndex;
-                return (
-                  <span
-                    key={`${char}-${index}`}
-                    className={letterClassName}
-                    style={{
-                      transitionDelay: `${(
-                        baseDelay +
-                        index * stepDelay
-                      ).toFixed(2)}s`,
-                    }}
-                    aria-hidden="true"
-                  >
-                    {char}
-                  </span>
-                );
-              })}
-            </span>
-          </Fragment>
-        );
-      })}
-    </>
-  );
+export function LetterTitle({ title }: LetterTitleProps) {
+  /* Título completo en un solo nodo: evita que Google lea letras sueltas. */
+  return <>{title}</>;
 }
 
-type LetterTitleOptions = {
-  baseDelay?: number;
-  stepDelay?: number;
-};
-
 /** Reemplaza el contenido de un título animado por letras agrupadas por palabra. */
-export function setLetterTitle(
-  element: Element | null,
-  title: string,
-  letterClass: string,
-  { baseDelay = 0.06, stepDelay = 0.05 }: LetterTitleOptions = {},
-) {
+export function setLetterTitle(element: Element | null, title: string) {
   if (!element) return;
 
+  /* Texto completo en un solo nodo: los buscadores leen “NOVEDADES” y no
+     “N O V E D A D E S”. La animación se aplica al título entero por CSS. */
   element.setAttribute("aria-label", title);
-
-  const isFlex = getComputedStyle(element).display.includes("flex");
-  const nodes: Node[] = [];
-  let letterIndex = 0;
-
-  splitTitleWords(title).forEach((word, wordIndex) => {
-    if (wordIndex > 0) {
-      if (isFlex) {
-        const spacer = document.createElement("span");
-        spacer.className = letterClass;
-        spacer.setAttribute("aria-hidden", "true");
-        spacer.textContent = "\u00a0";
-        spacer.style.flexShrink = "0";
-        spacer.style.transitionDelay = `${(
-          baseDelay +
-          letterIndex * stepDelay
-        ).toFixed(2)}s`;
-        nodes.push(spacer);
-      } else {
-        nodes.push(document.createTextNode(" "));
-      }
-      letterIndex += 1;
-    }
-
-    const wordElement = document.createElement("span");
-    wordElement.className = LETTER_WORD_CLASS;
-
-    for (const char of Array.from(word)) {
-      const letter = document.createElement("span");
-      letter.className = letterClass;
-      letter.setAttribute("aria-hidden", "true");
-      letter.textContent = char;
-      letter.style.transitionDelay = `${(
-        baseDelay +
-        letterIndex * stepDelay
-      ).toFixed(2)}s`;
-      wordElement.appendChild(letter);
-      letterIndex += 1;
-    }
-
-    nodes.push(wordElement);
-  });
-
-  element.replaceChildren(...nodes);
+  element.textContent = title;
   fitLetterTitle(element);
 }
 
@@ -143,11 +52,16 @@ export function fitLetterTitle(element: Element | null) {
   if (!available) return;
 
   let widest = 0;
-  element
-    .querySelectorAll<HTMLElement>(`.${LETTER_WORD_CLASS}`)
-    .forEach((word) => {
+  const words = element.querySelectorAll<HTMLElement>(
+    `.${LETTER_WORD_CLASS}`,
+  );
+  if (words.length > 0) {
+    words.forEach((word) => {
       widest = Math.max(widest, word.scrollWidth);
     });
+  } else {
+    widest = element.scrollWidth;
+  }
 
   if (widest <= available) return;
 
