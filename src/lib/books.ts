@@ -29,6 +29,7 @@ import {
   type BookRecord,
   type BookTopic,
 } from "@/content/books";
+import { unstable_cache } from "next/cache";
 import { createSupabaseAdmin } from "@/lib/supabase/client";
 
 export {
@@ -323,6 +324,16 @@ export async function readBookBySlug(
   const books = await readBooks();
   return books.find((book) => book.slug === slug) ?? null;
 }
+
+/**
+ * Lectura pública cacheada de la ficha. El panel sigue usando
+ * `readBookBySlug` sin caché para ver el resultado recién guardado.
+ */
+export const readBookBySlugPublic = unstable_cache(
+  async (slug: string) => readBookBySlug(slug),
+  ["book-by-slug"],
+  { revalidate: 120, tags: ["books"] },
+);
 
 /** Comprueba que las tablas existan y tengan las columnas esperadas. */
 export async function booksReady(): Promise<boolean> {

@@ -1,4 +1,5 @@
 import { readBookMediaFile } from "@/lib/books";
+import { readEdgeCache, writeEdgeCache } from "@/lib/edge-cache";
 
 /**
  * Sirve un medio (imagen o vídeo) del detalle de un libro.
@@ -8,6 +9,8 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const cached = await readEdgeCache(request);
+  if (cached) return cached;
   const { id } = await context.params;
   const numeric = Number(id);
   if (!Number.isInteger(numeric) || numeric <= 0) {
@@ -29,9 +32,11 @@ export async function GET(
     const range = request.headers.get("range");
     const match = range?.match(/bytes=(\d*)-(\d*)/);
     if (!match) {
-      return new Response(bytes, {
+      const response = new Response(bytes, {
         headers: { ...headers, "Content-Length": String(total) },
       });
+      writeEdgeCache(request, response);
+      return response;
     }
 
     const start = match[1] ? Number(match[1]) : 0;

@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { readBookBySlug } from "@/lib/books";
-import { resolveCountry } from "@/lib/geo-country";
+import { readBookBySlugPublic } from "@/lib/books";
 import { readSiteSettings } from "@/lib/site-settings";
 import { site } from "@/config/site";
 import { JsonLd, bookJsonLd } from "@/components/seo/json-ld";
 import { DetailsProductView } from "../details-product-d3";
-
-/** El precio y el link de venta dependen del país de la visita. */
-export const dynamic = "force-dynamic";
 
 function DetailFallback() {
   return <div className="min-h-[50dvh] bg-canvas" aria-hidden="true" />;
@@ -22,7 +17,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const book = await readBookBySlug(slug);
+  const book = await readBookBySlugPublic(slug);
   const title = book ? book.detailTitle || book.title : "Detalle de producto";
   const description = book
     ? (book.detailSubtitle || book.detail).slice(0, 160)
@@ -65,11 +60,9 @@ export default async function BookDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const book = await readBookBySlug(slug);
+  const book = await readBookBySlugPublic(slug);
   if (!book) notFound();
 
-  const requestHeaders = await headers();
-  const isArgentina = resolveCountry(requestHeaders) === "AR";
   const settings = await readSiteSettings();
 
   return (
@@ -97,7 +90,6 @@ export default async function BookDetailPage({
             feature2: book.feature2,
             end: book.end,
           }}
-          isArgentina={isArgentina}
         />
       </Suspense>
     </>

@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { readBooks } from "@/lib/books";
 import {
   readExclusiveVideos,
@@ -124,7 +125,7 @@ export async function getHomePromos(): Promise<PromotionPublic[]> {
     }));
 }
 
-export async function getHomeData() {
+async function loadHomeData() {
   const [news, videos, books, hero, promos, settings, mediaVersions] =
     await Promise.all([
       getHomeNews(),
@@ -138,3 +139,13 @@ export async function getHomeData() {
 
   return { news, videos, books, hero, promos, settings, mediaVersions };
 }
+
+
+/**
+ * La home cambia desde el panel, no en cada visita. Se cachea y las acciones
+ * del panel invalidan `home-data` al guardar.
+ */
+export const getHomeData = unstable_cache(loadHomeData, ["home-data"], {
+  revalidate: 120,
+  tags: ["home-data"],
+});

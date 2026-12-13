@@ -5,6 +5,7 @@ import {
 } from "@/content/home-hero";
 import { readHomeHeroMedia } from "@/lib/home-hero-store";
 import { HERO_IMAGE_CACHE } from "@/lib/api-cache";
+import { readEdgeCache, writeEdgeCache } from "@/lib/edge-cache";
 
 /**
  * Sirve las imágenes y el vídeo del hero.
@@ -14,6 +15,8 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ slot: string }> },
 ) {
+  const cached = await readEdgeCache(request);
+  if (cached) return cached;
   const { slot } = await context.params;
   if (!isHomeHeroMediaSlot(slot)) {
     return new Response("Medio desconocido", { status: 404 });
@@ -44,7 +47,9 @@ export async function GET(
       return new Response(null, { status: 304, headers });
     }
     if (!video) {
-      return new Response(bytes, { headers });
+      const response = new Response(bytes, { headers });
+      writeEdgeCache(request, response);
+      return response;
     }
 
     const total = bytes.byteLength;

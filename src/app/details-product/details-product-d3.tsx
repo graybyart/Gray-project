@@ -25,6 +25,7 @@ import {
   type SiteMenuSettings,
 } from "@/content/site-settings";
 import { pick, useLang } from "@/lib/i18n";
+import { detectArgentina } from "@/lib/geo-client";
 import { siteMenuLinks } from "@/lib/site-menu-links";
 import { playPressSound } from "@/app/diseno-3/click-sound";
 import { playSelectSound } from "./select-sound";
@@ -395,7 +396,6 @@ export type BookDetailData = {
 
 export function DetailsProductView({
   initialBook = null,
-  isArgentina = false,
   menu = siteSettingsDefaults.menu,
   whatsappPhone = siteSettingsDefaults.whatsappPhone,
   buyLabel = siteSettingsDefaults.shop.buyLabel,
@@ -403,8 +403,6 @@ export function DetailsProductView({
   bookNotes = siteSettingsDefaults.bookNotes,
 }: {
   initialBook?: BookDetailData | null;
-  /** Precio y link de venta según el país (lo resuelve el servidor). */
-  isArgentina?: boolean;
   /** Textos editables del menú del sitio. */
   menu?: SiteMenuSettings;
   /** Número de WhatsApp configurado en el panel. */
@@ -434,6 +432,20 @@ export function DetailsProductView({
   const [activeVideo, setActiveVideo] = useState<string | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutReturnUrl, setCheckoutReturnUrl] = useState("");
+  const [isArgentina, setIsArgentina] = useState(false);
+  const [countryReady, setCountryReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    detectArgentina().then((argentina) => {
+      if (!active) return;
+      setIsArgentina(argentina);
+      setCountryReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const galeria: { type: "image" | "video"; src: string }[] = initialBook
     ? initialBook.gallery.length > 0
@@ -557,23 +569,26 @@ export function DetailsProductView({
   const endPriceUsd = initialBook
     ? end?.priceUsd ?? ""
     : completo.precio?.usd ?? "";
-  const endPrice = isArgentina
-    ? endPriceArs || endPriceUsd
-    : endPriceUsd || endPriceArs;
+  const endPrice = countryReady
+    ? isArgentina
+      ? endPriceArs || endPriceUsd
+      : endPriceUsd || endPriceArs
+    : "";
   const buyText =
     pick(lang, buyLabel, buyLabelEn).trim() || t("Comprar libro completo");
   const hasBuyLink = Boolean(
     initialBook?.end.buyUrlArs || initialBook?.end.buyUrlUsd,
   );
-  const whopPlanId = initialBook
-    ? resolveWhopPlanId(
-        {
-          whopPlanIdArs: end?.whopPlanIdArs ?? "",
-          whopPlanIdUsd: end?.whopPlanIdUsd ?? "",
-        },
-        isArgentina,
-      ).trim()
-    : "";
+  const whopPlanId =
+    initialBook && countryReady
+      ? resolveWhopPlanId(
+          {
+            whopPlanIdArs: end?.whopPlanIdArs ?? "",
+            whopPlanIdUsd: end?.whopPlanIdUsd ?? "",
+          },
+          isArgentina,
+        ).trim()
+      : "";
   const hasWhopCheckout = Boolean(whopPlanId);
 
   const openCheckout = () => {
@@ -736,7 +751,11 @@ export function DetailsProductView({
                   <b>{endPrice}</b>
                 </p>
               ) : null}
-              {hasWhopCheckout ? (
+              {initialBook && !countryReady ? (
+                <button type="button" className="d3p-btn" disabled>
+                  {t("Cargando…")}
+                </button>
+              ) : hasWhopCheckout ? (
                 <button
                   type="button"
                   className="d3p-btn"

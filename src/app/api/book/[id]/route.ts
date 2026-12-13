@@ -1,13 +1,16 @@
 import { readBookImage } from "@/lib/books";
+import { readEdgeCache, writeEdgeCache } from "@/lib/edge-cache";
 
 /**
  * Sirve la portada de un libro.
  * La URL lleva `?v=<updated_at>`, así que se puede cachear para siempre.
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const cached = await readEdgeCache(request);
+  if (cached) return cached;
   const { id } = await context.params;
   const numeric = Number(id);
   if (!Number.isInteger(numeric) || numeric <= 0) {
@@ -18,12 +21,14 @@ export async function GET(
     const file = await readBookImage(numeric);
     if (!file) return new Response("Sin portada", { status: 404 });
 
-    return new Response(new Uint8Array(file.bytes), {
+    const response = new Response(new Uint8Array(file.bytes), {
       headers: {
         "Content-Type": file.contentType,
         "Cache-Control": "public, max-age=31536000, immutable",
       },
     });
+    writeEdgeCache(request, response);
+    return response;
   } catch {
     return new Response("Imagen no disponible", { status: 404 });
   }

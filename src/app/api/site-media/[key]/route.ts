@@ -5,6 +5,7 @@ import {
 } from "@/content/site-settings";
 import { readSiteMedia } from "@/lib/site-settings";
 import { PUBLIC_CACHE } from "@/lib/api-cache";
+import { readEdgeCache, writeEdgeCache } from "@/lib/edge-cache";
 
 const ALL_KEYS = new Set<string>([
   ...Object.values(siteMediaKeys.logos),
@@ -45,6 +46,8 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ key: string }> },
 ) {
+  const cached = await readEdgeCache(request);
+  if (cached) return cached;
   const { key } = await context.params;
   if (!ALL_KEYS.has(key)) {
     return new Response("Imagen desconocida", { status: 404 });
@@ -73,5 +76,7 @@ export async function GET(
     return new Response(null, { status: 304, headers });
   }
 
-  return new Response(new Uint8Array(file.bytes), { headers });
+  const response = new Response(new Uint8Array(file.bytes), { headers });
+  writeEdgeCache(request, response);
+  return response;
 }

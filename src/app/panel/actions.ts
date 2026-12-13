@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import {
   homeHeroExtension,
   isHomeHeroMediaSlot,
@@ -116,6 +116,8 @@ export type PanelResult = { ok: true } | { ok: false; message: string };
 function revalidateHome() {
   revalidatePath("/");
   revalidatePath("/panel");
+  revalidateTag("home-data", "max");
+  revalidateTag("books", "max");
 }
 
 function storageMessage(error: unknown): string {
