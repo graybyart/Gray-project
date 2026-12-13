@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_HERO_YOUTUBE_ID } from "@/content/home-hero";
 import { useT } from "@/lib/i18n";
+import { setVideoModalOpen } from "@/lib/video-modal";
 
 type WindbreakerHeroVideoProps = {
   /** ID de YouTube del vídeo que se muestra en el héroe. */
@@ -155,6 +156,7 @@ export function WindbreakerHeroVideo({
      reproductor en la primera visita. */
   useEffect(() => {
     if (!open) return;
+    setVideoModalOpen(true);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
@@ -164,6 +166,7 @@ export function WindbreakerHeroVideo({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
+      setVideoModalOpen(false);
     };
   }, [open]);
 

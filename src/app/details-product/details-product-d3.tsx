@@ -26,6 +26,7 @@ import {
 } from "@/content/site-settings";
 import { pick, useLang } from "@/lib/i18n";
 import { detectArgentina } from "@/lib/geo-client";
+import { setVideoModalOpen } from "@/lib/video-modal";
 import { siteMenuLinks } from "@/lib/site-menu-links";
 import { playPressSound } from "@/app/diseno-3/click-sound";
 import { playSelectSound } from "./select-sound";
@@ -470,6 +471,7 @@ export function DetailsProductView({
 
   useEffect(() => {
     if (!activeVideo) return;
+    setVideoModalOpen(true);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setActiveVideo(null);
     };
@@ -479,6 +481,7 @@ export function DetailsProductView({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
+      setVideoModalOpen(false);
     };
   }, [activeVideo]);
 

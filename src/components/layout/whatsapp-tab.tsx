@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { site, whatsappUrl } from "@/config/site";
+import { subscribeVideoModal } from "@/lib/video-modal";
 import "./whatsapp-tab.css";
 
 /** Rutas internas donde no tiene sentido mostrar el acceso público. */
@@ -17,7 +18,10 @@ const HIDDEN_PREFIXES = ["/panel", "/desing-system", "/diseno-3"];
 export function WhatsappTab() {
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
+  const [videoModalOpen, setVideoModalOpen] = useState(false);
   const [phone, setPhone] = useState<string>(site.whatsappPhone);
+
+  useEffect(() => subscribeVideoModal(setVideoModalOpen), []);
 
   useEffect(() => {
     let active = true;
@@ -67,15 +71,17 @@ export function WhatsappTab() {
     return null;
   }
 
+  const shown = visible && !videoModalOpen;
+
   return (
     <a
-      className={`wa-tab${visible ? " is-visible" : ""}`}
+      className={`wa-tab${shown ? " is-visible" : ""}`}
       href={whatsappUrl(phone)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Escribir por WhatsApp"
-      aria-hidden={!visible}
-      tabIndex={visible ? undefined : -1}
+      aria-hidden={!shown}
+      tabIndex={shown ? undefined : -1}
     >
       <span className="wa-tab__icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false">

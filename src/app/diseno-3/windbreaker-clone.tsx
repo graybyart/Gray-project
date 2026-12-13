@@ -28,6 +28,7 @@ import { useSmoothScroll } from "./use-smooth-scroll";
 import { Diseno3Footer } from "./diseno-3-footer";
 import { WindbreakerHeroVideo } from "./windbreaker-hero-video";
 import { applyMarkupTranslations, useLang } from "@/lib/i18n";
+import { setVideoModalOpen } from "@/lib/video-modal";
 import { autoTextColor } from "@/lib/section-colors";
 import { siteMenuLinks } from "@/lib/site-menu-links";
 import { fitLetterTitle, setLetterTitle } from "./letter-title";
@@ -1047,6 +1048,7 @@ export function WindbreakerClone({
         if (modal) {
           modal.remove();
           lenisRef.current?.start();
+          setVideoModalOpen(false);
         }
       }
 
@@ -1126,6 +1128,7 @@ export function WindbreakerClone({
 }
 
 function openModal(root: HTMLElement, value: string, lenis: Lenis | null) {
+  setVideoModalOpen(false);
   root.querySelector(".wb3-modal")?.remove();
   const separator = value.indexOf(":");
   const kind = separator >= 0 ? value.slice(0, separator) : value;
@@ -1149,6 +1152,7 @@ function openModal(root: HTMLElement, value: string, lenis: Lenis | null) {
   const close = () => {
     overlay.remove();
     lenis?.start();
+    setVideoModalOpen(false);
   };
 
   const closeButton = document.createElement("button");
@@ -1232,4 +1236,7 @@ function openModal(root: HTMLElement, value: string, lenis: Lenis | null) {
   });
   root.append(overlay);
   lenis?.stop();
+  setVideoModalOpen(
+    kind === "youtube" || kind === "tiktok" || kind === "video",
+  );
 }
