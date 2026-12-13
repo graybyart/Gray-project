@@ -45,7 +45,7 @@ export type SiteNavItem =
 
 const whatsappPhone = "5491112345678";
 
-const siteEmail = "hola@example.com";
+const siteEmail = "hola@grayby.com.ar";
 
 export const site = {
   /** Nombre del artista / marca. */
@@ -123,12 +123,13 @@ export const site = {
 
   /** Enlaces externos. Editar o eliminar los que no apliquen. */
   links: {
-    instagram: "https://instagram.com/",
-    x: "https://x.com/",
-    facebook: "https://www.facebook.com/",
-    tiktok: "https://www.tiktok.com/",
-    youtube: "https://www.youtube.com/",
-    deviantart: "https://www.deviantart.com/",
+    instagram: "https://www.instagram.com/grayby_art/",
+    x: "https://x.com/graybyart",
+    facebook: "",
+    tiktok: "https://www.tiktok.com/@grayby_",
+    youtube: "https://www.youtube.com/@GraybyArt",
+    pinterest: "https://ar.pinterest.com/GRAYBYART/",
+    deviantart: "",
     behance: "",
     linkedin: "",
   },
