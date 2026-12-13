@@ -1082,6 +1082,7 @@ export function WindbreakerClone({
       document.removeEventListener("keydown", onKey);
       window.clearTimeout(closeTimer);
       document.body.style.overflow = previousOverflow;
+      setVideoModalOpen(false);
       root.classList.remove(
         ...BODY_STATES.filter((state) => state !== "is-load"),
       );
