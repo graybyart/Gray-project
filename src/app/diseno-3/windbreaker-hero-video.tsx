@@ -29,13 +29,15 @@ export function WindbreakerHeroVideo({
   const customVideo = Boolean(config?.hasVideoFile);
   const activeYoutube = config?.youtubeId || videoId;
 
-  /* En desktop acompaña al borde inferior del hero. En mobile queda fijo
-     abajo a la derecha y no se mueve al scrollear: así evitamos el salto que
-     produce la barra del navegador al cambiar el alto del viewport. */
+  /* En desktop acompaña al borde inferior de la imagen del héroe. En mobile
+     queda fijo abajo a la derecha mientras el héroe siga en pantalla; no se
+     mueve con el scroll y desaparece al terminar la sección del héroe. */
   useEffect(() => {
     const button = buttonRef.current;
     const hero = document.querySelector<HTMLElement>(".p-header-kv");
-    if (!button || !hero) return;
+    const heroSection =
+      document.querySelector<HTMLElement>(".p-header") ?? hero;
+    if (!button || !hero || !heroSection) return;
 
     const mobileQuery = window.matchMedia("(max-width: 899px)");
     let frame = 0;
@@ -51,14 +53,23 @@ export function WindbreakerHeroVideo({
 
     const place = () => {
       frame = 0;
-      clearStyles();
 
       if (mobileQuery.matches) {
-        /* Fijo en la esquina inferior derecha, sin seguir el scroll. */
+        button.style.position = "";
+        button.style.top = "";
         button.style.bottom = "12px";
+        button.style.transform = "";
+        button.style.willChange = "";
+
+        /* Solo se mantiene mientras el héroe ocupa la zona inferior derecha.
+           Al pasar a Novedades se oculta, sin desplazarse. */
+        const videoTop = window.innerHeight - 12 - button.offsetHeight;
+        const heroBottom = heroSection.getBoundingClientRect().bottom;
+        button.style.visibility = heroBottom > videoTop ? "" : "hidden";
         return;
       }
 
+      clearStyles();
       const rect = hero.getBoundingClientRect();
       const bottom = Math.max(0, window.innerHeight - rect.bottom) + 12;
       button.style.bottom = `${bottom}px`;
@@ -66,7 +77,6 @@ export function WindbreakerHeroVideo({
     };
 
     const onScroll = () => {
-      if (mobileQuery.matches) return;
       if (frame) return;
       frame = window.requestAnimationFrame(place);
     };
