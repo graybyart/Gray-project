@@ -21,11 +21,12 @@ export async function generateMetadata({
   const pieza = piezaPorSlug(slug);
 
   if (!pieza) {
-    return { title: "Pieza no encontrada" };
+    return { title: "Pieza no encontrada", robots: { index: false, follow: false } };
   }
 
   return {
     title: pieza.titulo,
+    robots: { index: false, follow: false },
     description: `${pieza.titulo} (${pieza.anio}). ${pieza.tecnica}, ${pieza.dimensiones}.`,
     openGraph: {
       title: pieza.titulo,
