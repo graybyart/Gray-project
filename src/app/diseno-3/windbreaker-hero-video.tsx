@@ -61,11 +61,11 @@ export function WindbreakerHeroVideo({
         button.style.transform = "";
         button.style.willChange = "";
 
-        /* Solo se mantiene mientras el héroe ocupa la zona inferior derecha.
+        /* Solo se mantiene mientras el héroe cubre toda la tarjeta.
            Al pasar a Novedades se oculta, sin desplazarse. */
-        const videoTop = window.innerHeight - 12 - button.offsetHeight;
+        const videoBottom = window.innerHeight - 12;
         const heroBottom = heroSection.getBoundingClientRect().bottom;
-        button.style.visibility = heroBottom > videoTop ? "" : "hidden";
+        button.style.visibility = heroBottom >= videoBottom ? "" : "hidden";
         return;
       }
 
