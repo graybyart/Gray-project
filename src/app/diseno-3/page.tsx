@@ -19,10 +19,6 @@ export default async function Page() {
   return (
     <>
       <style>{`html, body { background-color: #ffffff !important; color-scheme: light; }`}</style>
-      <link
-        rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/yakuhanjp@4.0.0/dist/css/yakuhanjp.css"
-      />
       <WindbreakerClone news={news} videos={videos} books={books} hero={hero} />
     </>
   );

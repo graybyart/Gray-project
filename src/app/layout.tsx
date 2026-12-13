@@ -140,7 +140,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script
           id="whop-pixel"
-          dangerouslySetInnerHTML={{ __html: WHOP_PIXEL }}
+          dangerouslySetInnerHTML={{
+            __html: `window.addEventListener("load",function(){${WHOP_PIXEL}},{once:true});`,
+          }}
         />
       </head>
       <body className="flex min-h-full flex-col">

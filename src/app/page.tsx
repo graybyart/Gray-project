@@ -43,10 +43,6 @@ export default async function Page() {
         as="image"
         fetchPriority="high"
       />
-      <link
-        rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/yakuhanjp@4.0.0/dist/css/yakuhanjp.css"
-      />
       <h1 className="sr-only">
         {site.wordmark} — {site.description}
       </h1>
