@@ -98,7 +98,7 @@ function CookieBanner() {
             ? "We use analytics cookies to measure traffic. You can accept or reject them any time."
             : "Usamos cookies analíticas para medir el tráfico. Podés aceptarlas o rechazarlas cuando quieras."}{" "}
           <Link className="cookie-consent__link" href="/cookies">
-            {isEnglish ? "More information" : "Más información"}
+            {isEnglish ? "More about cookies" : "Más información sobre cookies"}
           </Link>
         </p>
       </div>
