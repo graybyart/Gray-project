@@ -30,14 +30,12 @@ export function WindbreakerHeroVideo({
   const activeYoutube = config?.youtubeId || videoId;
 
   /* En desktop acompaña al borde inferior de la imagen del héroe. En mobile
-     queda fijo abajo a la derecha mientras el héroe siga en pantalla; no se
-     mueve con el scroll y desaparece al terminar la sección del héroe. */
+     queda anclado a la esquina inferior derecha de esa misma imagen, así
+     permanece dentro del héroe y desaparece con él al scrollear. */
   useEffect(() => {
     const button = buttonRef.current;
     const hero = document.querySelector<HTMLElement>(".p-header-kv");
-    const heroSection =
-      document.querySelector<HTMLElement>(".p-header") ?? hero;
-    if (!button || !hero || !heroSection) return;
+    if (!button || !hero) return;
 
     const mobileQuery = window.matchMedia("(max-width: 899px)");
     let frame = 0;
@@ -55,17 +53,22 @@ export function WindbreakerHeroVideo({
       frame = 0;
 
       if (mobileQuery.matches) {
-        button.style.position = "";
-        button.style.top = "";
-        button.style.bottom = "12px";
+        /* Anclado al borde inferior derecho de la imagen del héroe, no al
+           viewport. Al scrollear se va con la imagen, sin saltos. */
+        button.style.position = "absolute";
+        const parent = button.offsetParent as HTMLElement | null;
+        const parentRect = parent?.getBoundingClientRect();
+        const parentTopDoc = (parentRect?.top ?? 0) + window.scrollY;
+        const heroBottomDoc =
+          hero.getBoundingClientRect().bottom + window.scrollY;
+        const top =
+          heroBottomDoc - parentTopDoc - button.offsetHeight - 12;
+
+        button.style.top = `${top}px`;
+        button.style.bottom = "auto";
         button.style.transform = "";
         button.style.willChange = "";
-
-        /* Solo se mantiene mientras el héroe cubre toda la tarjeta.
-           Al pasar a Novedades se oculta, sin desplazarse. */
-        const videoBottom = window.innerHeight - 12;
-        const heroBottom = heroSection.getBoundingClientRect().bottom;
-        button.style.visibility = heroBottom >= videoBottom ? "" : "hidden";
+        button.style.visibility = "";
         return;
       }
 
@@ -77,6 +80,7 @@ export function WindbreakerHeroVideo({
     };
 
     const onScroll = () => {
+      if (mobileQuery.matches) return;
       if (frame) return;
       frame = window.requestAnimationFrame(place);
     };
