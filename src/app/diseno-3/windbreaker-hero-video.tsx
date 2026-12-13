@@ -29,24 +29,16 @@ export function WindbreakerHeroVideo({
   const customVideo = Boolean(config?.hasVideoFile);
   const activeYoutube = config?.youtubeId || videoId;
 
-  /* Se queda pegado a la esquina inferior derecha de la imagen del héroe:
-     mientras la imagen llena la pantalla, flota abajo; cuando su borde
-     inferior sube, el vídeo sube con él.
-
-     En teléfonos donde el hero entra completo en pantalla, la tarjeta se
-     posiciona absoluta respecto del hero y scrollea con la página de forma
-     nativa (sin leer layout ni escribir transform en cada frame). En heroes
-     más altos que la pantalla se mantiene el modo fixed con transform. */
+  /* En desktop acompaña al borde inferior del hero. En mobile queda fijo
+     abajo a la derecha y no se mueve al scrollear: así evitamos el salto que
+     produce la barra del navegador al cambiar el alto del viewport. */
   useEffect(() => {
     const button = buttonRef.current;
     const hero = document.querySelector<HTMLElement>(".p-header-kv");
     if (!button || !hero) return;
 
-    type Mode = "absolute" | "fixed-mobile" | "fixed-desktop";
-
-    let mode: Mode = "fixed-desktop";
+    const mobileQuery = window.matchMedia("(max-width: 899px)");
     let frame = 0;
-    let lastWidth = window.innerWidth;
 
     const clearStyles = () => {
       button.style.position = "";
@@ -57,95 +49,43 @@ export function WindbreakerHeroVideo({
       button.style.visibility = "";
     };
 
-    const computeMode = (): Mode => {
-      if (!window.matchMedia("(max-width: 899px)").matches) {
-        return "fixed-desktop";
-      }
-      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-      const fits = hero.getBoundingClientRect().height <= viewportHeight;
-      return fits ? "absolute" : "fixed-mobile";
-    };
-
-    /* Dentro del documento, en el borde inferior del hero. Así el scroll
-       nativo mueve la tarjeta con el contenido, sin lag ni redondeos. */
-    const placeAbsolute = () => {
-      const parent = button.offsetParent as HTMLElement | null;
-      const parentTop = parent ? parent.getBoundingClientRect().top : 0;
-      const top =
-        hero.getBoundingClientRect().bottom -
-        parentTop -
-        button.offsetHeight -
-        12;
-
-      button.style.position = "absolute";
-      button.style.top = `${top}px`;
-      button.style.bottom = "auto";
-      button.style.transform = "";
-      button.style.willChange = "";
-      button.style.visibility = "";
-    };
-
-    const updateFixed = () => {
+    const place = () => {
       frame = 0;
-      const rect = hero.getBoundingClientRect();
+      clearStyles();
 
-      if (mode === "fixed-mobile") {
-        button.style.position = "";
-        button.style.top = "";
+      if (mobileQuery.matches) {
+        /* Fijo en la esquina inferior derecha, sin seguir el scroll. */
         button.style.bottom = "12px";
-        const shift = Math.max(0, window.innerHeight - rect.bottom);
-        button.style.transform =
-          shift > 0 ? `translate3d(0, ${-shift}px, 0)` : "";
-        button.style.willChange = "transform";
-        button.style.visibility = rect.bottom <= 0 ? "hidden" : "visible";
         return;
       }
 
-      button.style.position = "";
-      button.style.top = "";
+      const rect = hero.getBoundingClientRect();
       const bottom = Math.max(0, window.innerHeight - rect.bottom) + 12;
       button.style.bottom = `${bottom}px`;
       button.style.visibility = rect.bottom <= 0 ? "hidden" : "visible";
     };
 
-    const applyMode = () => {
-      clearStyles();
-      if (mode === "absolute") {
-        placeAbsolute();
-      } else {
-        updateFixed();
-      }
-    };
-
     const onScroll = () => {
-      if (mode === "absolute") return;
+      if (mobileQuery.matches) return;
       if (frame) return;
-      frame = window.requestAnimationFrame(updateFixed);
+      frame = window.requestAnimationFrame(place);
     };
 
     const onResize = () => {
-      const widthChanged = window.innerWidth !== lastWidth;
-      lastWidth = window.innerWidth;
-
-      /* La barra de URL cambia el alto sin cambiar el ancho: no hacemos
-         cambiar de modo a mitad de un scroll. */
-      if (widthChanged) {
-        const next = computeMode();
-        if (next !== mode) mode = next;
-      }
-
-      applyMode();
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(place);
     };
 
-    mode = computeMode();
-    applyMode();
+    place();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
-    document.fonts?.ready.then(applyMode).catch(() => {});
+    mobileQuery.addEventListener("change", onResize);
+    document.fonts?.ready.then(place).catch(() => {});
 
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      mobileQuery.removeEventListener("change", onResize);
       if (frame) window.cancelAnimationFrame(frame);
       clearStyles();
     };
