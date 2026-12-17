@@ -2,8 +2,9 @@
  * Recursos: lectura pública, guardado desde el panel y blobs (portadas,
  * imágenes del cuerpo y PDFs).
  *
- * Mismo patrón que libros y novedades: los ficheros se guardan como bytea en
- * Supabase y se sirven por una ruta de API con caché inmutable.
+ * Los ficheros nuevos se suben a Cloudinary (URL pública directa, caché
+ * inmutable). Las filas antiguas con bytea o bucket privado se siguen leyendo
+ * como respaldo hasta ejecutar la migración.
  */
 
 import { FilterXSS } from "xss";
@@ -21,31 +22,23 @@ import {
   type ResourceRecord,
 } from "@/content/resources";
 import { createSupabaseAdmin } from "@/lib/supabase/client";
+import {
+  deleteMediaByUrl,
+  extensionForContentType,
+  isStoredMediaUrl,
+  uploadMedia,
+} from "@/lib/media-storage";
 
 export type { ResourceAttachment, ResourceRecord };
 
 const TABLE = "resources";
 const ASSETS = "resource_assets";
-const BUCKET = "recursos";
-
-async function ensureBucket(): Promise<void> {
-  const supabase = createSupabaseAdmin();
-  const { data, error } = await supabase.storage.getBucket(BUCKET);
-  if (!error && data) return;
-  const { error: createError } = await supabase.storage.createBucket(BUCKET, {
-    public: false,
-  });
-  if (createError && !/already exists/i.test(createError.message)) {
-    throw new Error(
-      `No se pudo preparar el almacenamiento de archivos: ${createError.message}`,
-    );
-  }
-}
-
 type Row = {
   id: number;
   slug: string;
   title: string;
+  seo_title?: string | null;
+  seo_description?: string | null;
   excerpt: string;
   body: string;
   cover_url: string | null;
@@ -65,14 +58,17 @@ function decodeBytea(value: unknown): Buffer {
   return Buffer.from(text, "base64");
 }
 
-const SELECT =
+const BASE_SELECT =
   "id, slug, title, excerpt, body, cover_url, cover_content_type, attachments, published, published_at, updated_at";
+const SELECT = `${BASE_SELECT}, seo_title, seo_description`;
 
 function toRecord(row: Row): ResourceRecord {
   return {
     id: Number(row.id),
     slug: String(row.slug ?? ""),
     title: String(row.title ?? ""),
+    seoTitle: String(row.seo_title ?? ""),
+    seoDescription: String(row.seo_description ?? ""),
     excerpt: String(row.excerpt ?? ""),
     body: String(row.body ?? ""),
     coverUrl: String(row.cover_url ?? ""),
@@ -87,16 +83,21 @@ function toRecord(row: Row): ResourceRecord {
 export async function readResources(includeDrafts = false): Promise<ResourceRecord[]> {
   if (!process.env.SUPABASE_SECRET_KEY) return [];
   const supabase = createSupabaseAdmin();
-  let query = supabase
-    .from(TABLE)
-    .select(SELECT)
-    .order("published_at", { ascending: false })
-    .order("id", { ascending: false });
-  if (!includeDrafts) query = query.eq("published", true);
+  const query = (columns: string) => {
+    let request = supabase
+      .from(TABLE)
+      .select(columns)
+      .order("published_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (!includeDrafts) request = request.eq("published", true);
+    return request;
+  };
 
-  const { data, error } = await query;
+  let response = await query(SELECT);
+  if (response.error) response = await query(BASE_SELECT);
+  const { data, error } = response;
   if (error || !data) return [];
-  return (data as Row[]).map(toRecord);
+  return (data as unknown as Row[]).map(toRecord);
 }
 
 export async function readResourceBySlug(
@@ -105,11 +106,17 @@ export async function readResourceBySlug(
 ): Promise<ResourceRecord | null> {
   if (!process.env.SUPABASE_SECRET_KEY) return null;
   const supabase = createSupabaseAdmin();
-  let query = supabase.from(TABLE).select(SELECT).eq("slug", slug);
-  if (!includeDrafts) query = query.eq("published", true);
-  const { data, error } = await query.maybeSingle();
+  const query = (columns: string) => {
+    let request = supabase.from(TABLE).select(columns).eq("slug", slug);
+    if (!includeDrafts) request = request.eq("published", true);
+    return request.maybeSingle();
+  };
+
+  let response = await query(SELECT);
+  if (response.error) response = await query(BASE_SELECT);
+  const { data, error } = response;
   if (error || !data) return null;
-  return toRecord(data as Row);
+  return toRecord(data as unknown as Row);
 }
 
 export async function resourcesReady(): Promise<boolean> {
@@ -198,6 +205,8 @@ export type ResourceSaveInput = {
   id: number | null;
   title: string;
   slug: string;
+  seoTitle: string;
+  seoDescription: string;
   excerpt: string;
   body: string;
   coverUrl: string;
@@ -234,8 +243,18 @@ export async function saveResource(
   const coverUrl = normalizeResourceUrl(input.coverUrl);
   const attachments = parseResourceAttachments(input.attachments);
 
+  const seoTitle = String(input.seoTitle ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  const seoDescription = String(input.seoDescription ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 320);
   const patch: Record<string, unknown> = {
     title,
+    seo_title: seoTitle,
+    seo_description: seoDescription,
     excerpt,
     body,
     attachments,
@@ -243,11 +262,31 @@ export async function saveResource(
     updated_at: new Date().toISOString(),
   };
 
+  let previousCoverUrl: string | null = null;
+  if (input.id && (input.cover || !input.keepCover)) {
+    const { data: current } = await supabase
+      .from(TABLE)
+      .select("cover_url, cover_content_type")
+      .eq("id", input.id)
+      .maybeSingle();
+    if (current && !current.cover_content_type && current.cover_url) {
+      previousCoverUrl = String(current.cover_url);
+    }
+  }
+
+  let uploadedCoverUrl: string | null = null;
   if (input.cover) {
-    patch.cover_content_type =
-      coverContentTypes[input.cover.extension] ?? "image/webp";
-    patch.cover_image = `\\x${input.cover.bytes.toString("hex")}`;
-    patch.cover_url = "";
+    const uploaded = await uploadMedia({
+      bytes: input.cover.bytes,
+      contentType:
+        coverContentTypes[input.cover.extension] ?? "image/webp",
+      extension: input.cover.extension,
+      folder: "recursos/portadas",
+    });
+    uploadedCoverUrl = uploaded.url;
+    patch.cover_content_type = null;
+    patch.cover_image = null;
+    patch.cover_url = uploaded.url;
   } else if (coverUrl) {
     patch.cover_content_type = null;
     patch.cover_image = null;
@@ -258,27 +297,58 @@ export async function saveResource(
     patch.cover_url = "";
   }
 
+  const cleanupReplacedCover = async () => {
+    if (
+      previousCoverUrl &&
+      isStoredMediaUrl(previousCoverUrl) &&
+      previousCoverUrl !== patch.cover_url
+    ) {
+      await deleteMediaByUrl(previousCoverUrl);
+    }
+  };
+
+  const withoutSeoColumns = (value: Record<string, unknown>) => {
+    const legacy = { ...value };
+    delete legacy.seo_title;
+    delete legacy.seo_description;
+    return legacy;
+  };
+  const missingSeoColumn = (message: string) =>
+    /seo_title|seo_description/i.test(message);
+
   if (input.id) {
     const slug =
       normalizeResourceSlug(input.slug) || resourceSlugFromTitle(title);
-    const { data, error } = await supabase
+    let response = await supabase
       .from(TABLE)
       .update({ ...patch, slug })
       .eq("id", input.id)
       .select("id, slug")
       .single();
+    if (response.error && missingSeoColumn(response.error.message)) {
+      response = await supabase
+        .from(TABLE)
+        .update({ ...withoutSeoColumns(patch), slug })
+        .eq("id", input.id)
+        .select("id, slug")
+        .single();
+    }
+    const { data, error } = response;
     if (error) {
+      if (uploadedCoverUrl) await deleteMediaByUrl(uploadedCoverUrl);
       throw new Error(
         error.message.includes("duplicate")
           ? "Ese enlace (slug) ya está en uso."
           : error.message,
       );
     }
+    await cleanupReplacedCover();
     return { id: Number(data.id), slug: String(data.slug ?? slug) };
   }
 
   const existing = await readResources(true);
   if (existing.length >= resourceMax) {
+    if (uploadedCoverUrl) await deleteMediaByUrl(uploadedCoverUrl);
     throw new Error(`Máximo ${resourceMax} recursos.`);
   }
 
@@ -290,25 +360,46 @@ export async function saveResource(
     suffix += 1;
   }
 
-  const { data, error } = await supabase
+  let response = await supabase
     .from(TABLE)
     .insert({ ...patch, slug: candidate })
     .select("id, slug")
     .single();
-  if (error) throw new Error(error.message);
+  if (response.error && missingSeoColumn(response.error.message)) {
+    response = await supabase
+      .from(TABLE)
+      .insert({ ...withoutSeoColumns(patch), slug: candidate })
+      .select("id, slug")
+      .single();
+  }
+  const { data, error } = response;
+  if (error) {
+    if (uploadedCoverUrl) await deleteMediaByUrl(uploadedCoverUrl);
+    throw new Error(error.message);
+  }
   return { id: Number(data.id), slug: String(data.slug ?? candidate) };
 }
 
 export async function deleteResource(id: number): Promise<void> {
   if (!Number.isInteger(id) || id <= 0) throw new Error("Recurso desconocido.");
   const supabase = createSupabaseAdmin();
+  const { data: current } = await supabase
+    .from(TABLE)
+    .select("cover_url, cover_content_type")
+    .eq("id", id)
+    .maybeSingle();
   const { error } = await supabase.from(TABLE).delete().eq("id", id);
   if (error) throw new Error(error.message);
+  if (current && !current.cover_content_type && current.cover_url) {
+    await deleteMediaByUrl(String(current.cover_url));
+  }
 }
 
 /**
  * La columna `storage_path` llega con la migración de supabase/resources.sql.
  * Si aún no existe, se sigue guardando en la base (límite práctico menor).
+ * En los archivos nuevos guarda la URL pública de Cloudinary; en los antiguos puede
+ * guardar la ruta del bucket privado de Supabase (se sigue leyendo así).
  */
 let storageColumnReady: boolean | null = null;
 
@@ -326,15 +417,9 @@ async function hasStorageColumn(): Promise<boolean> {
 /** Marca que identifica una referencia a Storage guardada en la columna bytea. */
 const STORAGE_MARKER = "\u0000GRAYSTORAGE:";
 
-function objectPath(filename: string, kind: "image" | "file"): string {
-  const safeName =
-    filename
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^\w.-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 70) || "archivo";
-  return `${kind}/${Date.now()}-${safeName}`;
+function filenameExtension(filename: string): string {
+  const match = /\.([a-zA-Z0-9]{1,8})$/.exec(filename.trim());
+  return match?.[1]?.toLowerCase() ?? "";
 }
 
 export async function saveResourceAsset(input: {
@@ -342,7 +427,7 @@ export async function saveResourceAsset(input: {
   contentType: string;
   filename: string;
   kind: "image" | "file";
-}): Promise<number> {
+}): Promise<{ id: number; url: string }> {
   if (!process.env.SUPABASE_SECRET_KEY) {
     throw new Error("Falta SUPABASE_SECRET_KEY.");
   }
@@ -357,24 +442,25 @@ export async function saveResourceAsset(input: {
 
   const columnReady = await hasStorageColumn();
 
-  // Archivos en Supabase Storage: sin límite práctico de la base.
+  // Archivos en Cloudinary: URL pública directa, sin límite de la base.
+  let uploaded: { url: string; path: string } | null = null;
   try {
-    await ensureBucket();
-    const path = objectPath(input.filename, input.kind);
-    const { error: uploadError } = await supabase.storage
-      .from(BUCKET)
-      .upload(path, input.bytes, {
-        contentType: input.contentType,
-        upsert: false,
-      });
-    if (uploadError) throw new Error(uploadError.message);
+    const extension =
+      input.contentType && input.contentType !== "application/octet-stream"
+        ? extensionForContentType(input.contentType, filenameExtension(input.filename) || "bin")
+        : filenameExtension(input.filename) || "bin";
+    uploaded = await uploadMedia({
+      bytes: input.bytes,
+      contentType: input.contentType || "application/octet-stream",
+      extension,
+      folder: input.kind === "image" ? "recursos/imagenes" : "recursos/archivos",
+      downloadFilename:
+        input.kind === "file" ? input.filename.slice(0, 140) : undefined,
+    });
 
     const payload: Record<string, unknown> = columnReady
-      ? { ...base, storage_path: path }
-      : {
-          ...base,
-          bytes: `\\x${Buffer.from(`${STORAGE_MARKER}${path}`).toString("hex")}`,
-        };
+      ? { ...base, storage_path: uploaded.url, bytes: null }
+      : { ...base, bytes: `\\x${input.bytes.toString("hex")}` };
 
     const { data, error } = await supabase
       .from(ASSETS)
@@ -383,20 +469,23 @@ export async function saveResourceAsset(input: {
       .single();
 
     if (error) {
-      await supabase.storage.from(BUCKET).remove([path]);
+      await deleteMediaByUrl(uploaded.url);
       throw new Error(error.message);
     }
-    return Number(data.id);
+    return { id: Number(data.id), url: uploaded.url };
   } catch (storageError) {
-    // Sin Storage disponible: se guarda dentro de la base como antes.
-    if (input.bytes.byteLength > 12 * 1024 * 1024) throw storageError;
+    if (uploaded) await deleteMediaByUrl(uploaded.url);
+    // Sin columna de almacenamiento: se guarda dentro de la base como antes.
+    if (columnReady || input.bytes.byteLength > 12 * 1024 * 1024) {
+      throw storageError;
+    }
     const { data, error } = await supabase
       .from(ASSETS)
       .insert({ ...base, bytes: `\\x${input.bytes.toString("hex")}` })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
-    return Number(data.id);
+    return { id: Number(data.id), url: `/api/resource-asset/${Number(data.id)}` };
   }
 }
 
@@ -406,6 +495,23 @@ type AssetRow = {
   storage_path?: string | null;
   bytes: unknown;
 };
+
+/** URL pública directa del archivo si ya vive en Cloudinary. */
+export async function readResourceAssetUrl(id: number): Promise<string | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  if (!process.env.SUPABASE_SECRET_KEY) return null;
+  const supabase = createSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(ASSETS)
+    .select("storage_path")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  const stored = String(data.storage_path ?? "").trim();
+  if (!stored) return null;
+  if (isStoredMediaUrl(stored)) return stored;
+  return null;
+}
 
 export async function readResourceAsset(id: number): Promise<{
   bytes: Buffer;
@@ -449,10 +555,12 @@ export async function readResourceAsset(id: number): Promise<{
   if (!storagePath && asText.startsWith(STORAGE_MARKER) && rawBytes) {
     storagePath = rawBytes.toString("utf8").slice(STORAGE_MARKER.length);
   }
+  /* URL pública de Cloudinary: la ruta /api/resource-asset redirige antes de llegar acá. */
+  if (/^https?:\/\//i.test(storagePath)) return null;
 
   if (storagePath) {
     const { data: blob, error: downloadError } = await supabase.storage
-      .from(BUCKET)
+      .from("recursos")
       .download(storagePath);
     if (downloadError || !blob) return null;
     return {
@@ -464,6 +572,20 @@ export async function readResourceAsset(id: number): Promise<{
 
   if (!rawBytes) return null;
   return { bytes: rawBytes, contentType, filename };
+}
+
+/** URL directa de la portada si ya está en Cloudinary (o es una URL manual). */
+export async function readResourceCoverUrl(id: number): Promise<string | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  if (!process.env.SUPABASE_SECRET_KEY) return null;
+  const supabase = createSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("cover_url")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return normalizeResourceUrl(data.cover_url);
 }
 
 export async function readResourceCover(

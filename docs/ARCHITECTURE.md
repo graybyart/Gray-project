@@ -8,18 +8,45 @@ La regla principal es **no cambiar el diseño que ya está en producción**.
 | Ruta | Qué es |
 | --- | --- |
 | `/` | Home con el clon de Diseño 3, hero, novedades, vídeos, libros, footer. |
-| `/details-product` | Entrada al catálogo de libros. |
-| `/details-product/[slug]` | Ficha de libro: carrusel, temas, capítulos y oferta. |
+| `/libros` | Entrada al catálogo de libros. |
+| `/libros/[slug]` | Ficha de libro: carrusel, temas, capítulos y oferta. El slug es editable desde el panel. |
+| `/recursos` y `/recursos/[slug]` | Artículos y descargas; el slug es editable desde el panel. |
 | `/gracias` | Pantalla posterior al pago (`?libro=slug`). Sin cobro activo todavía. |
 | `404` (`not-found`) | Página de error con el footer del home y sin navbar. |
 
+Las rutas viejas `/details-product` y `/details-product/[slug]` redirigen de
+forma permanente a `/libros` y `/libros/[slug]` (ver `next.config.ts`). Si un
+libro cambia de slug, el enlace anterior queda en `previous_slugs` y redirige
+a la ficha vigente.
+
 Diseño de referencia: **Diseño 3** (`windbreaker.css`, `diseno-3-footer`,
 `details-product-d3`). Las páginas nuevas deben seguir ese lenguaje.
+
+## URLs limpias y slugs (regla fija)
+
+- Todo contenido nuevo con página propia guarda su `slug` editable en Supabase
+  y se sirve en una ruta limpia `/seccion/<slug>` (nunca rutas de plantilla
+  como `/details-product`).
+- Las utilidades compartidas viven en `src/lib/slug.ts` (normalización y
+  unicidad) y `src/lib/routes.ts` (`bookPath`, `resourcePath`,
+  `homeSectionHash`, `homeSectionHref`). No armar rutas a mano en componentes.
+- El panel usa el campo reutilizable `src/app/panel/slug-field.tsx`
+  (**ENLACE (SLUG)**) para libros, recursos y cualquier contenido futuro.
+- Las secciones de la home tienen ancla editable desde **Panel →
+  Configuraciones** (`site_settings.sectionAnchors`: `novedades`, `videos`,
+  `libros`, `sobre-mi`). Menú, header, footer, 404 y ficha leen esas anclas;
+  los hashes históricos (`#libros`, etc.) se resuelven al ancla actual.
+- En `landside_books.slug` hay índice único (`supabase/landside_books.sql`).
+  Ejecutar ese SQL en Supabase antes de renombrar slugs para guardar el
+  historial `previous_slugs`.
 
 ## Datos y compra
 
 - El panel `/panel` es la única entrada de contenido.
 - Los libros, novedades, vídeos, promos y hero viven en Supabase.
+- Las imágenes y archivos subidos desde el panel viven en Cloudinary y se
+  guardan como URL pública directa en Supabase; el Worker no sirve binarios de
+  medios nuevos.
 - La home lee esos datos en el servidor con `use cache` y tags
   (`home:news`, `home:videos`, `home:books`, `home:hero`, `home:promos`).
   Las actions del panel llaman a `updateTag` + `revalidatePath` para que la

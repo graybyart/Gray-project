@@ -2,11 +2,15 @@
  * Recursos: artículos con imagen de portada, texto enriquecido y adjuntos.
  *
  * El contenido editorial vive en `public.resources`; las imágenes del cuerpo y
- * los PDFs se guardan como blobs en `public.resource_assets` y se sirven por
- * `/api/resource-asset/<id>`.
+ * los PDFs se suben a Cloudinary (URL pública directa) y `public.resource_assets`
+ * guarda los metadatos. `/api/resource-asset/<id>` solo redirige a los antiguos.
  */
 
+import { normalizeSlug, slugFromTitle } from "@/lib/slug";
+
 export const resourceTitleMax = 120;
+export const resourceSeoTitleMax = 120;
+export const resourceSeoDescriptionMax = 320;
 export const resourceExcerptMax = 300;
 export const resourceSlugMax = 80;
 export const resourceBodyMax = 400_000;
@@ -27,6 +31,8 @@ export type ResourceRecord = {
   id: number;
   slug: string;
   title: string;
+  seoTitle: string;
+  seoDescription: string;
   excerpt: string;
   body: string;
   coverUrl: string;
@@ -72,10 +78,11 @@ export function resourceCoverSrc(resource: {
   coverUrl: string;
   updatedAt: string;
 }): string {
+  if (resource.coverUrl) return resource.coverUrl;
   if (resource.hasCover) {
     return `/api/resource-cover/${resource.id}?v=${encodeURIComponent(resource.updatedAt)}`;
   }
-  return resource.coverUrl;
+  return "";
 }
 
 /** Acepta rutas del proyecto y URLs http(s). */
@@ -88,25 +95,11 @@ export function normalizeResourceUrl(value: unknown): string {
 }
 
 export function resourceSlugFromTitle(title: string): string {
-  const base = title
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, resourceSlugMax - 3);
-  return base || "recurso";
+  return slugFromTitle(title, "recurso", resourceSlugMax);
 }
 
 export function normalizeResourceSlug(value: unknown): string {
-  return String(value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, resourceSlugMax);
+  return normalizeSlug(value, resourceSlugMax);
 }
 
 const months = {

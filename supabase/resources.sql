@@ -6,6 +6,8 @@ create table if not exists public.resources (
   id bigserial primary key,
   slug text not null unique,
   title text not null default '',
+  seo_title text not null default '',
+  seo_description text not null default '',
   excerpt text not null default '',
   body text not null default '',
   cover_url text not null default '',
@@ -33,6 +35,12 @@ create table if not exists public.resource_assets (
 -- Migración para instalaciones que ya tenían la tabla sin almacenamiento externo.
 alter table public.resource_assets
   add column if not exists storage_path text;
+
+-- Migración para instalaciones que ya tenían la tabla sin campos SEO.
+alter table public.resources
+  add column if not exists seo_title text not null default '';
+alter table public.resources
+  add column if not exists seo_description text not null default '';
 
 create index if not exists resources_published_idx
   on public.resources (published, published_at desc);

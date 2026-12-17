@@ -1,0 +1,45 @@
+/* Campo ENLACE (SLUG): prefijo fijo + slug editable. */
+
+.pnl-slug-field {
+  min-width: 0;
+}
+
+.pnl-slug {
+  display: flex;
+  align-items: stretch;
+  border: 2px solid var(--ink);
+  background: var(--canvas);
+}
+
+.pnl-slug:focus-within {
+  outline: 3px solid var(--ds-yellow);
+  outline-offset: 2px;
+}
+
+.pnl-slug > .pnl-slug__prefix {
+  display: flex;
+  align-items: center;
+  padding: 0 0.4rem 0 0.7rem;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.pnl-slug input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  padding-left: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--fg);
+}

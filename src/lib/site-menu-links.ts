@@ -2,6 +2,7 @@ import { whatsappUrl } from "@/config/site";
 import {
   siteMenuItemIds,
   siteSettingsDefaults,
+  type HomeSectionAnchors,
   type SiteMenuItemId,
   type SiteMenuSettings,
 } from "@/content/site-settings";
@@ -17,15 +18,17 @@ export type SiteMenuLink = {
 };
 
 /**
- * Enlaces del menú principal. Los destinos son fijos para que los textos se
- * puedan cambiar desde el panel sin romper la navegación.
+ * Enlaces del menú principal. Los textos y las anclas de las secciones se
+ * editan desde el panel; los destinos externos siguen fijos.
  */
 export function siteMenuLinks(
   menu: SiteMenuSettings,
   lang: Lang,
   whatsappPhone: string = siteSettingsDefaults.whatsappPhone,
+  sectionAnchors: HomeSectionAnchors = siteSettingsDefaults.sectionAnchors,
 ): SiteMenuLink[] {
   const isEn = lang === "en";
+  const hashFor = (id: keyof HomeSectionAnchors) => `#${sectionAnchors[id]}`;
 
   return siteMenuItemIds.map((id) => {
     const item = menu[id] ?? siteSettingsDefaults.menu[id];
@@ -34,38 +37,22 @@ export function siteMenuLinks(
     switch (id) {
       case "home":
         return { id, label, href: "/", anchor: "top", external: false };
-      case "news":
-        return {
-          id,
-          label,
-          href: "/#novedades",
-          anchor: "#novedades",
-          external: false,
-        };
-      case "videos":
-        return {
-          id,
-          label,
-          href: "/#videos",
-          anchor: "#videos",
-          external: false,
-        };
-      case "books":
-        return {
-          id,
-          label,
-          href: "/#libros",
-          anchor: "#libros",
-          external: false,
-        };
-      case "about":
-        return {
-          id,
-          label,
-          href: "/#sobre-mi",
-          anchor: "#sobre-mi",
-          external: false,
-        };
+      case "news": {
+        const anchor = hashFor("news");
+        return { id, label, href: `/${anchor}`, anchor, external: false };
+      }
+      case "videos": {
+        const anchor = hashFor("videos");
+        return { id, label, href: `/${anchor}`, anchor, external: false };
+      }
+      case "books": {
+        const anchor = hashFor("books");
+        return { id, label, href: `/${anchor}`, anchor, external: false };
+      }
+      case "about": {
+        const anchor = hashFor("about");
+        return { id, label, href: `/${anchor}`, anchor, external: false };
+      }
       case "resources":
         return {
           id,

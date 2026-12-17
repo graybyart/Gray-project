@@ -7,6 +7,11 @@ import {
   type PromotionRecord,
 } from "@/content/promotion";
 import { createSupabaseAdmin } from "@/lib/supabase/client";
+import {
+  deleteMediaByUrl,
+  isStoredMediaUrl,
+  uploadMedia,
+} from "@/lib/media-storage";
 
 const TABLE = "promotions";
 
@@ -92,6 +97,20 @@ export async function readPromotion(
   return toRecord(data as Row);
 }
 
+/** URL directa de la imagen si ya está en Cloudinary (o es una URL manual). */
+export async function readPromotionImageUrl(id: number): Promise<string | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  if (!process.env.SUPABASE_SECRET_KEY) return null;
+  const supabase = createSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("image_url")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return promotionImageUrl(String(data.image_url ?? ""));
+}
+
 export async function readPromotionImage(
   id: number,
 ): Promise<{ bytes: Buffer; contentType: string } | null> {
@@ -153,10 +172,28 @@ export async function savePromotion(
     updated_at: new Date().toISOString(),
   };
 
+  let previousUrl: string | null = null;
+  if (input.id) {
+    const { data: current } = await supabase
+      .from(TABLE)
+      .select("image_url")
+      .eq("id", input.id)
+      .maybeSingle();
+    previousUrl = current?.image_url ? String(current.image_url) : null;
+  }
+
+  let uploadedUrl: string | null = null;
   if (image) {
-    patch.content_type = contentTypes[image.extension] ?? "image/webp";
-    patch.image = `\\x${image.bytes.toString("hex")}`;
-    patch.image_url = "";
+    const uploaded = await uploadMedia({
+      bytes: image.bytes,
+      contentType: contentTypes[image.extension] ?? "image/webp",
+      extension: image.extension,
+      folder: "promociones",
+    });
+    uploadedUrl = uploaded.url;
+    patch.image_url = uploaded.url;
+    patch.content_type = null;
+    patch.image = null;
   } else if (imageUrl) {
     patch.content_type = null;
     patch.image = null;
@@ -167,12 +204,24 @@ export async function savePromotion(
       .from(TABLE)
       .update(patch)
       .eq("id", input.id);
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (uploadedUrl) await deleteMediaByUrl(uploadedUrl);
+      throw new Error(error.message);
+    }
+    if (
+      uploadedUrl &&
+      previousUrl &&
+      previousUrl !== uploadedUrl &&
+      isStoredMediaUrl(previousUrl)
+    ) {
+      await deleteMediaByUrl(previousUrl);
+    }
     return input.id;
   }
 
   const existing = await fetchPromotions();
   if (existing.length >= promotionMax) {
+    if (uploadedUrl) await deleteMediaByUrl(uploadedUrl);
     throw new Error(`Máximo ${promotionMax} promociones.`);
   }
 
@@ -181,7 +230,10 @@ export async function savePromotion(
     .insert(patch)
     .select("id")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (uploadedUrl) await deleteMediaByUrl(uploadedUrl);
+    throw new Error(error.message);
+  }
   return Number(data.id);
 }
 
@@ -192,6 +244,11 @@ export async function deletePromotionImage(id: number): Promise<void> {
   }
 
   const supabase = createSupabaseAdmin();
+  const { data: current } = await supabase
+    .from(TABLE)
+    .select("image_url")
+    .eq("id", id)
+    .maybeSingle();
   const { error } = await supabase
     .from(TABLE)
     .update({
@@ -202,6 +259,7 @@ export async function deletePromotionImage(id: number): Promise<void> {
     })
     .eq("id", id);
   if (error) throw new Error(error.message);
+  if (current?.image_url) await deleteMediaByUrl(String(current.image_url));
 }
 
 export async function deletePromotion(id: number): Promise<void> {
@@ -210,8 +268,14 @@ export async function deletePromotion(id: number): Promise<void> {
   }
 
   const supabase = createSupabaseAdmin();
+  const { data: current } = await supabase
+    .from(TABLE)
+    .select("image_url")
+    .eq("id", id)
+    .maybeSingle();
   const { error } = await supabase.from(TABLE).delete().eq("id", id);
   if (error) throw new Error(error.message);
+  if (current?.image_url) await deleteMediaByUrl(String(current.image_url));
 }
 
 export { promotionExtension };

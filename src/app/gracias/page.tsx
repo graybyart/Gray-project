@@ -4,7 +4,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Diseno3Footer } from "@/app/diseno-3/diseno-3-footer";
 import { readBookBySlug } from "@/lib/books";
-import { GraciasTrack } from "@/components/analytics/gracias-track";
+import { readFooterMedia } from "@/lib/site-settings";
+import { LIBROS_PATH, bookPath } from "@/lib/routes";
 import "@/components/not-found-page.css";
 import "./gracias.css";
 
@@ -24,11 +25,12 @@ export default async function GraciasPage({
   const rawStatus = params.status;
   const slug = typeof rawSlug === "string" ? rawSlug : "";
   const status = typeof rawStatus === "string" ? rawStatus : "";
-  const book = slug ? await readBookBySlug(slug) : null;
+  const [book, footerMedia] = await Promise.all([
+    slug ? readBookBySlug(slug) : Promise.resolve(null),
+    readFooterMedia(),
+  ]);
   const bookTitle = book?.title || book?.detailTitle || "";
-  const bookHref = slug
-    ? `/details-product/${encodeURIComponent(slug)}`
-    : "/details-product";
+  const bookHref = slug ? bookPath(slug) : LIBROS_PATH;
 
   /* Sin `status` la visita viene de un link de compra anterior a Whop: se
      mantiene la pantalla de éxito histórica. Con `status`, Whop devuelve
@@ -65,7 +67,6 @@ export default async function GraciasPage({
 
   return (
     <div className="d3-404 d3-thanks not-found-page">
-      {succeeded ? <GraciasTrack book={slug} /> : null}
       <main className="d3-404__main">
         <Link className="d3-404__brand" href="/" aria-label="GRAYBY — inicio">
           <Image
@@ -97,7 +98,7 @@ export default async function GraciasPage({
             </Link>
           )}
           <Link
-            href="/details-product"
+            href={LIBROS_PATH}
             className="d3-404__btn d3-404__btn--ghost"
           >
             Ver más libros
@@ -106,7 +107,7 @@ export default async function GraciasPage({
       </main>
 
       <div className="wb3">
-        <Diseno3Footer variant="split" basePath="/" />
+        <Diseno3Footer variant="split" basePath="/" {...footerMedia} />
       </div>
     </div>
   );

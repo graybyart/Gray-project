@@ -2,15 +2,20 @@ import { NextResponse } from "next/server";
 import { readBooks } from "@/lib/books";
 import type { BookPublic } from "@/content/books";
 import { PUBLIC_CACHE } from "@/lib/api-cache";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 
 /** Lista viva de los libros del carrusel LIBROS para la home. */
 export async function GET() {
   const books = await readBooks();
   const payload: BookPublic[] = books
     .map((book) => {
-      const imageUrl = book.hasImage
-        ? `/api/book/${book.id}?v=${encodeURIComponent(book.updatedAt)}`
-        : book.imageUrl;
+      const imageUrl = cloudinaryImageUrl(
+        book.imageUrl ||
+          (book.hasImage
+            ? `/api/book/${book.id}?v=${encodeURIComponent(book.updatedAt)}`
+            : ""),
+        760,
+      );
       return {
         id: book.id,
         slug: book.slug,
@@ -18,6 +23,8 @@ export async function GET() {
         detail: book.detail,
         detailTitle: book.detailTitle,
         detailSubtitle: book.detailSubtitle,
+        seoTitle: book.seoTitle,
+        seoDescription: book.seoDescription,
         imageUrl,
         code: book.code,
         note: book.note,

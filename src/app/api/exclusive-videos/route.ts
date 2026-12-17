@@ -4,6 +4,7 @@ import { parseTikTokVideoId } from "@/lib/tiktok";
 import { parseYoutubeVideoId } from "@/lib/youtube";
 import type { ExclusiveVideoPublic } from "@/content/exclusive-videos";
 import { PUBLIC_CACHE } from "@/lib/api-cache";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 
 /** Lista viva de VIDEOS EXCLUSIVOS para la home. */
 export async function GET() {
@@ -11,14 +12,20 @@ export async function GET() {
   const payload: ExclusiveVideoPublic[] = [];
 
   for (const item of videos) {
-    const posterUrl = item.hasPoster
-      ? `/api/exclusive-video/poster/${item.id}?v=${encodeURIComponent(item.updatedAt)}`
-      : item.posterUrl;
+    const posterUrl = cloudinaryImageUrl(
+      item.posterUrl ||
+        (item.hasPoster
+          ? `/api/exclusive-video/poster/${item.id}?v=${encodeURIComponent(item.updatedAt)}`
+          : ""),
+      900,
+    );
     if (!posterUrl) continue;
 
-    const videoSrc = item.hasVideoFile
-      ? `/api/exclusive-video/file/${item.id}?v=${encodeURIComponent(item.updatedAt)}`
-      : item.videoUrl;
+    const videoSrc =
+      item.videoUrl ||
+      (item.hasVideoFile
+        ? `/api/exclusive-video/file/${item.id}?v=${encodeURIComponent(item.updatedAt)}`
+        : "");
     const youtubeId = videoSrc ? parseYoutubeVideoId(videoSrc) : null;
     const tiktokId = videoSrc ? parseTikTokVideoId(videoSrc) : null;
     const modal = youtubeId

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { site } from "@/config/site";
 import { getHomeData } from "@/lib/home-data";
+import { readSiteSettings } from "@/lib/site-settings";
+import { cloudinarySrcSet } from "@/lib/cloudinary-image";
 import { WindbreakerClone } from "./diseno-3/windbreaker-clone";
 import { PromoPopup } from "@/components/promo-popup";
 import "./diseno-3/windbreaker.css";
@@ -9,37 +11,54 @@ export const viewport: Viewport = {
   themeColor: "#ffffff",
 };
 
-export const metadata: Metadata = {
-  title: site.shortName,
-  description: site.description,
-  alternates: { canonical: "/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await readSiteSettings();
+  const title = settings.seo.homeTitle || site.shortName;
+  const description = settings.seo.homeDescription || site.description;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: "/" },
+    openGraph: {
+      type: "website",
+      locale: "es_ES",
+      url: site.url,
+      siteName: site.wordmark,
+      title,
+      description,
+      images: [
+        {
+          url: "/og/home.jpg",
+          width: 1200,
+          height: 630,
+          alt: title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ["/og/home.jpg"],
+    },
+  };
+}
 
 export default async function Page() {
   const { news, videos, books, hero, promos, settings, mediaVersions } =
     await getHomeData();
+  const heroPreload = hero.slides?.[0] ?? "/api/home-hero/slide-1";
+  const heroPreloadSrcSet = cloudinarySrcSet(heroPreload, [800, 1280, 1800]);
 
   return (
     <>
       <style>{`html, body { background-color: #ffffff !important; color-scheme: light; }`}</style>
-      {/* Fuentes autoalojadas: solo el subconjunto latino que usa la home. */}
       <link
         rel="preload"
-        href="/fonts/home/anton-400.woff2"
-        as="font"
-        type="font/woff2"
-        crossOrigin=""
-      />
-      <link
-        rel="preload"
-        href="/fonts/home/m-plus-1p-400.woff2"
-        as="font"
-        type="font/woff2"
-        crossOrigin=""
-      />
-      <link
-        rel="preload"
-        href="/api/home-hero/slide-1"
+        href={heroPreload}
+        imageSrcSet={heroPreloadSrcSet}
+        imageSizes="100vw"
         as="image"
         fetchPriority="high"
       />

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PromotionPublic } from "@/content/promotion";
 import { celebrate } from "@/lib/celebrate";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 import "./promo-popup.css";
 
 export function PromoPopup({ promos = [] }: { promos?: PromotionPublic[] }) {
@@ -124,7 +125,10 @@ export function PromoPopup({ promos = [] }: { promos?: PromotionPublic[] }) {
         {promo.title ? <h2 className="promo-title">{promo.title}</h2> : null}
         <div className="promo-media">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={promo.imageUrl} alt={promo.title || "Promoción"} />
+          <img
+            src={cloudinaryImageUrl(promo.imageUrl, 900)}
+            alt={promo.title || "Promoción"}
+          />
         </div>
         {promo.description ? (
           <p className="promo-desc">{promo.description}</p>

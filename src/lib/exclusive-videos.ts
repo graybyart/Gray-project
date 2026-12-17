@@ -17,6 +17,11 @@ import {
 } from "@/content/exclusive-videos";
 import { createSupabaseAdmin } from "@/lib/supabase/client";
 import { isTikTokShortUrl, resolveTikTokShortUrl } from "@/lib/tiktok";
+import {
+  deleteMediaByUrl,
+  isStoredMediaUrl,
+  uploadMedia,
+} from "@/lib/media-storage";
 
 export {
   exclusiveVideoDefaults,
@@ -181,6 +186,37 @@ export function readExclusiveVideoFile(id: number) {
   return readFile(id, "video");
 }
 
+/** URL directa del póster si ya está en Cloudinary (o es una URL manual). */
+export async function readExclusiveVideoPosterUrl(
+  id: number,
+): Promise<string | null> {
+  return readMediaUrlColumn(id, "poster_url");
+}
+
+/** URL directa del vídeo si ya está en Cloudinary (o es una URL manual). */
+export async function readExclusiveVideoFileUrl(
+  id: number,
+): Promise<string | null> {
+  return readMediaUrlColumn(id, "video_url");
+}
+
+async function readMediaUrlColumn(
+  id: number,
+  column: "poster_url" | "video_url",
+): Promise<string | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  if (!process.env.SUPABASE_SECRET_KEY) return null;
+  const supabase = createSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select(column)
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  const row = data as Record<string, unknown>;
+  return normalizeMediaUrl(String(row[column] ?? "")) || null;
+}
+
 async function compactPositions(): Promise<void> {
   const rows = await fetchVideos();
   const supabase = createSupabaseAdmin();
@@ -223,52 +259,106 @@ export async function saveExclusiveVideo(
     updated_at: new Date().toISOString(),
   };
 
-  if (poster) {
-    patch.poster_content_type =
-      posterTypes[poster.extension] ?? "image/webp";
-    patch.poster = `\\x${poster.bytes.toString("hex")}`;
-    patch.poster_url = "";
-  } else if (posterUrl) {
-    patch.poster_content_type = null;
-    patch.poster = null;
-  }
-
-  if (video) {
-    patch.video_content_type = videoTypes[video.extension] ?? "video/mp4";
-    patch.video = `\\x${video.bytes.toString("hex")}`;
-    patch.video_url = "";
-  } else if (videoUrl) {
-    patch.video_content_type = null;
-    patch.video = null;
-  }
-
+  let previousPosterUrl: string | null = null;
+  let previousVideoUrl: string | null = null;
   if (input.id) {
-    const { error } = await supabase
+    const { data: current } = await supabase
       .from(TABLE)
-      .update(patch)
-      .eq("id", input.id);
+      .select("poster_url, video_url")
+      .eq("id", input.id)
+      .maybeSingle();
+    previousPosterUrl = current?.poster_url ? String(current.poster_url) : null;
+    previousVideoUrl = current?.video_url ? String(current.video_url) : null;
+  }
+
+  const uploadedUrls: string[] = [];
+  try {
+    if (poster) {
+      const uploaded = await uploadMedia({
+        bytes: poster.bytes,
+        contentType: posterTypes[poster.extension] ?? "image/webp",
+        extension: poster.extension,
+        folder: "videos/posteres",
+      });
+      uploadedUrls.push(uploaded.url);
+      patch.poster_url = uploaded.url;
+      patch.poster_content_type = null;
+      patch.poster = null;
+    } else if (posterUrl) {
+      patch.poster_content_type = null;
+      patch.poster = null;
+    }
+
+    if (video) {
+      const uploaded = await uploadMedia({
+        bytes: video.bytes,
+        contentType: videoTypes[video.extension] ?? "video/mp4",
+        extension: video.extension,
+        folder: "videos/archivos",
+      });
+      uploadedUrls.push(uploaded.url);
+      patch.video_url = uploaded.url;
+      patch.video_content_type = null;
+      patch.video = null;
+    } else if (videoUrl) {
+      patch.video_content_type = null;
+      patch.video = null;
+    }
+
+    if (input.id) {
+      const { error } = await supabase
+        .from(TABLE)
+        .update(patch)
+        .eq("id", input.id);
+      if (error) throw new Error(error.message);
+      if (
+        poster &&
+        previousPosterUrl &&
+        previousPosterUrl !== patch.poster_url &&
+        isStoredMediaUrl(previousPosterUrl)
+      ) {
+        await deleteMediaByUrl(previousPosterUrl);
+      }
+      if (
+        video &&
+        previousVideoUrl &&
+        previousVideoUrl !== patch.video_url &&
+        isStoredMediaUrl(previousVideoUrl)
+      ) {
+        await deleteMediaByUrl(previousVideoUrl);
+      }
+      return input.id;
+    }
+
+    const existing = await fetchVideos();
+    if (existing.length >= exclusiveVideoMax) {
+      throw new Error(`Máximo ${exclusiveVideoMax} vídeos.`);
+    }
+
+    const { data, error } = await supabase
+      .from(TABLE)
+      .insert({ ...patch, position: existing.length })
+      .select("id")
+      .single();
     if (error) throw new Error(error.message);
-    return input.id;
+    return Number(data.id);
+  } catch (error) {
+    for (const url of uploadedUrls) await deleteMediaByUrl(url);
+    throw error;
   }
-
-  const existing = await fetchVideos();
-  if (existing.length >= exclusiveVideoMax) {
-    throw new Error(`Máximo ${exclusiveVideoMax} vídeos.`);
-  }
-
-  const { data, error } = await supabase
-    .from(TABLE)
-    .insert({ ...patch, position: existing.length })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
-  return Number(data.id);
 }
 
 export async function deleteExclusiveVideo(id: number): Promise<void> {
   const supabase = createSupabaseAdmin();
+  const { data: current } = await supabase
+    .from(TABLE)
+    .select("poster_url, video_url")
+    .eq("id", id)
+    .maybeSingle();
   const { error } = await supabase.from(TABLE).delete().eq("id", id);
   if (error) throw new Error(error.message);
+  if (current?.poster_url) await deleteMediaByUrl(String(current.poster_url));
+  if (current?.video_url) await deleteMediaByUrl(String(current.video_url));
   await compactPositions();
 }
 

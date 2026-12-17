@@ -8,6 +8,7 @@ import {
   resourceFileLabel,
   type ResourceRecord,
 } from "@/content/resources";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 import { useLang } from "@/lib/i18n";
 import "../recursos.css";
 
@@ -38,7 +39,11 @@ export function RecursoView({ item }: { item: ResourceRecord }) {
           {cover ? (
             <figure className="rec-article__cover">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={cover} alt="" decoding="async" />
+              <img
+                src={cloudinaryImageUrl(cover, 1200)}
+                alt=""
+                decoding="async"
+              />
             </figure>
           ) : null}
 

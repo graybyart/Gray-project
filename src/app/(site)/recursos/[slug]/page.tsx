@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { site } from "@/config/site";
 import { resourceCoverSrc } from "@/content/resources";
+import { resourcePath } from "@/lib/routes";
 import { readResourceBySlug } from "@/lib/resources";
 import { RecursoView } from "./recurso-view";
 
@@ -18,14 +19,18 @@ export async function generateMetadata({
   const image = cover
     ? new URL(cover, site.url).toString()
     : `${site.url}/og/home.jpg`;
-  const description = (item.excerpt || item.title).slice(0, 160);
-  const url = `${site.url}/recursos/${item.slug}`;
-  const socialTitle = `${item.title} — GRAYBY`;
+  const customTitle = item.seoTitle.trim();
+  const customDescription = item.seoDescription.trim();
+  const title = customTitle || item.title;
+  const description =
+    customDescription || (item.excerpt || item.title).slice(0, 160);
+  const url = `${site.url}${resourcePath(item.slug)}`;
+  const socialTitle = customTitle || `${item.title} — GRAYBY`;
 
   return {
-    title: item.title,
+    title: customTitle ? { absolute: customTitle } : title,
     description,
-    alternates: { canonical: `/recursos/${item.slug}` },
+    alternates: { canonical: resourcePath(item.slug) },
     openGraph: {
       type: "article",
       siteName: site.wordmark,

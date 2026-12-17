@@ -6,15 +6,18 @@ import { useLang } from "@/lib/i18n";
 import { autoTextColor } from "@/lib/section-colors";
 import type { SiteSettings } from "@/content/site-settings";
 import { fitLetterTitle, LetterTitle } from "./letter-title";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 import "./about-section.css";
 
 type AboutSettings = SiteSettings["about"];
 
 function posterFor(settings: AboutSettings, images: string[]): string {
-  if (settings.posterUrl.trim()) return settings.posterUrl.trim();
+  if (settings.posterUrl.trim()) {
+    return cloudinaryImageUrl(settings.posterUrl.trim(), 1600);
+  }
   const youtubeId = parseYoutubeVideoId(settings.videoUrl);
   if (youtubeId) return `https://img.youtube.com/vi/${youtubeId}/maxresdefault.jpg`;
-  return images[0] ?? "";
+  return cloudinaryImageUrl(images[0] ?? "", 1600);
 }
 
 function modalFor(settings: AboutSettings): string {
@@ -77,10 +80,13 @@ export function AboutSection({
   settings,
   images,
   backgroundImage,
+  anchor = "sobre-mi",
 }: {
   settings: AboutSettings;
   images: string[];
   backgroundImage: string | null;
+  /** Ancla editable de la sección (Panel → Configuraciones). */
+  anchor?: string;
 }) {
   const { lang } = useLang();
   const isEn = lang === "en";
@@ -114,7 +120,7 @@ export function AboutSection({
   }, [title]);
 
   return (
-    <main id="sobre-mi" className="l-main l-main--top">
+    <main id={anchor} className="l-main l-main--top">
       <div
         className="l-section l-section--top_movie p-top_movie wb3-about"
         style={{

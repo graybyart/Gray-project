@@ -6,10 +6,14 @@ create table if not exists public.landside_books (
   id bigserial primary key,
   position integer not null default 0,
   slug text not null default '',
+  -- Enlaces anteriores del libro: redirigen a la ficha actual.
+  previous_slugs jsonb not null default '[]'::jsonb,
   title text not null default '',
   detail text not null default '',
   detail_title text not null default '',
   detail_subtitle text not null default '',
+  seo_title text not null default '',
+  seo_description text not null default '',
   image_url text not null default '',
   content_type text,
   image bytea,
@@ -36,9 +40,15 @@ create table if not exists public.landside_books (
 alter table public.landside_books
   add column if not exists slug text not null default '';
 alter table public.landside_books
+  add column if not exists previous_slugs jsonb not null default '[]'::jsonb;
+alter table public.landside_books
   add column if not exists detail_title text not null default '';
 alter table public.landside_books
   add column if not exists detail_subtitle text not null default '';
+alter table public.landside_books
+  add column if not exists seo_title text not null default '';
+alter table public.landside_books
+  add column if not exists seo_description text not null default '';
 alter table public.landside_books
   add column if not exists end_eyebrow text not null default '';
 alter table public.landside_books
@@ -61,10 +71,43 @@ alter table public.landside_books
 create index if not exists landside_books_position_idx
   on public.landside_books (position);
 
--- URL de detalle de los libros que ya existían.
-update public.landside_books
-set slug = trim(both '-' from lower(regexp_replace(title, '[^a-zA-Z0-9]+', '-', 'g')))
-where (slug = '' or slug is null) and title <> '';
+-- Enlace limpio de los libros que ya existían: completa vacíos, normaliza y
+-- resuelve duplicados antes de exigir unicidad. El slug es editable desde el panel.
+do $$
+declare
+  rec record;
+  base text;
+  candidate text;
+  n integer;
+begin
+  for rec in
+    select id, slug, title
+    from public.landside_books
+    order by position, id
+  loop
+    base := coalesce(nullif(trim(rec.slug), ''), rec.title, '');
+    base := trim(both '-' from lower(regexp_replace(base, '[^a-zA-Z0-9]+', '-', 'g')));
+    if base = '' then
+      base := 'libro-' || rec.id;
+    end if;
+    candidate := base;
+    n := 2;
+    while exists (
+      select 1
+      from public.landside_books
+      where slug = candidate and id <> rec.id
+    ) loop
+      candidate := base || '-' || n;
+      n := n + 1;
+    end loop;
+    if candidate <> rec.slug then
+      update public.landside_books set slug = candidate where id = rec.id;
+    end if;
+  end loop;
+end $$;
+
+create unique index if not exists landside_books_slug_key
+  on public.landside_books (slug);
 
 alter table public.landside_books enable row level security;
 
@@ -143,14 +186,14 @@ select
     {"title": "Formas y construcción", "subtitle": "", "from": 26, "to": 35}
   ]'::jsonb
 from (values
-  (0, 'window-seat', 'Window Seat', '/media/diseno2/imagenes-diseno3/1.webp', 'LS 201', 'Gate 04. Boarding soon.', 985, null::integer, false),
-  (1, 'carry-on', 'Carry-On', '/media/diseno2/imagenes-diseno3/3.webp', 'LS 203', 'One bag. No plans.', 680, 30, false),
-  (2, 'red-eye', 'Red-Eye', '/media/diseno2/imagenes-diseno3/2.webp', 'LS 207', 'Landed 05:40. Still dreaming.', 365, null, true),
-  (3, 'duty-free', 'Duty Free', '/media/diseno2/imagenes-diseno3/4.webp', 'LS 211', 'Last call at the gate.', 850, 20, true),
-  (4, 'layover', 'Layover', '/media/diseno2/imagenes-diseno3/5.webp', 'LS 214', 'Three hours. Still waiting.', 395, null, true),
-  (5, 'arrivals-hall', 'Arrivals Hall', '/media/diseno2/imagenes-diseno3/6.webp', 'LS 218', 'Someone is waiting.', 590, 15, true),
-  (6, 'final-call', 'Final Call', '/media/diseno2/imagenes-diseno3/7.webp', 'LS 222', 'Doors closing now.', 500, null, false),
-  (7, 'lost-luggage', 'Lost Luggage', '/media/diseno2/imagenes-diseno3/1.webp', 'LS 226', 'Left behind on belt 04.', 335, null, false),
-  (8, 'home-time', 'Home Time', '/media/diseno2/imagenes-diseno3/2.webp', 'LS 230', 'Welcome home. Mind the gap.', 520, 10, true)
+  (0, 'window-seat', 'Window Seat', '/media/diseno2/imagenes-diseno3/1.webp', 'LS 201', '', 0, null::integer, false),
+  (1, 'carry-on', 'Carry-On', '/media/diseno2/imagenes-diseno3/3.webp', 'LS 203', '', 0, null, false),
+  (2, 'red-eye', 'Red-Eye', '/media/diseno2/imagenes-diseno3/2.webp', 'LS 207', '', 0, null, true),
+  (3, 'duty-free', 'Duty Free', '/media/diseno2/imagenes-diseno3/4.webp', 'LS 211', '', 0, null, true),
+  (4, 'layover', 'Layover', '/media/diseno2/imagenes-diseno3/5.webp', 'LS 214', '', 0, null, true),
+  (5, 'arrivals-hall', 'Arrivals Hall', '/media/diseno2/imagenes-diseno3/6.webp', 'LS 218', '', 0, null, true),
+  (6, 'final-call', 'Final Call', '/media/diseno2/imagenes-diseno3/7.webp', 'LS 222', '', 0, null, false),
+  (7, 'lost-luggage', 'Lost Luggage', '/media/diseno2/imagenes-diseno3/1.webp', 'LS 226', '', 0, null, false),
+  (8, 'home-time', 'Home Time', '/media/diseno2/imagenes-diseno3/2.webp', 'LS 230', '', 0, null, true)
 ) as v(position, slug, title, image_url, code, note, price, discount, vertical)
 where not exists (select 1 from public.landside_books);

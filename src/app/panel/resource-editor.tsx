@@ -45,12 +45,17 @@ import {
   resourceFileLabel,
   resourceFileMaxBytes,
   resourceImageMaxBytes,
+  resourceSeoDescriptionMax,
+  resourceSeoTitleMax,
   resourceSlugFromTitle,
+  resourceSlugMax,
   resourceTitleMax,
   type ResourceAttachment,
   type ResourceRecord,
 } from "@/content/resources";
+import { resourcePath } from "@/lib/routes";
 import { saveResource, uploadResourceAsset } from "./actions";
+import { SlugField } from "./slug-field";
 import "@/app/(site)/recursos/recursos.css";
 import "./resource-editor.css";
 
@@ -112,6 +117,10 @@ export function ResourceEditor({ initial, onSaved, onCancel }: Props) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [slug, setSlug] = useState(initial?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(Boolean(initial));
+  const [seoTitle, setSeoTitle] = useState(initial?.seoTitle ?? "");
+  const [seoDescription, setSeoDescription] = useState(
+    initial?.seoDescription ?? "",
+  );
   const [excerpt, setExcerpt] = useState(initial?.excerpt ?? "");
   const [published, setPublished] = useState(initial?.published ?? true);
   const [coverUrl, setCoverUrl] = useState(initial?.coverUrl ?? "");
@@ -222,7 +231,7 @@ export function ResourceEditor({ initial, onSaved, onCancel }: Props) {
     editor
       .chain()
       .focus()
-      .setImage({ src: `/api/resource-asset/${asset.assetId}`, alt: "" })
+      .setImage({ src: asset.url || `/api/resource-asset/${asset.assetId}`, alt: "" })
       .run();
     if (imageInput.current) imageInput.current.value = "";
   };
@@ -317,6 +326,8 @@ export function ResourceEditor({ initial, onSaved, onCancel }: Props) {
     data.set("id", saved ? String(saved.id) : "");
     data.set("title", title);
     data.set("slug", slug || resourceSlugFromTitle(title));
+    data.set("seoTitle", seoTitle);
+    data.set("seoDescription", seoDescription);
     data.set("excerpt", excerpt);
     data.set("body", editor.getHTML());
     data.set("coverUrl", coverUrl);
@@ -339,7 +350,10 @@ export function ResourceEditor({ initial, onSaved, onCancel }: Props) {
     setSlugTouched(true);
     if (coverFile && coverInput.current) coverInput.current.value = "";
     setCoverFile(null);
-    setKeepCover(keepCover || Boolean(coverFile));
+    const nextCoverUrl = result.coverUrl ?? "";
+    const nextHasCover = result.hasCover ?? Boolean(coverFile);
+    setKeepCover(nextHasCover);
+    if (nextCoverUrl) setCoverUrl(nextCoverUrl);
     if (coverPreview) {
       URL.revokeObjectURL(coverPreview);
       setCoverPreview("");
@@ -350,10 +364,12 @@ export function ResourceEditor({ initial, onSaved, onCancel }: Props) {
       id: result.id,
       slug: result.slug,
       title: title.trim(),
+      seoTitle: seoTitle.trim(),
+      seoDescription: seoDescription.trim(),
       excerpt: excerpt.trim(),
       body: editor.getHTML(),
-      coverUrl: coverFile ? "" : coverUrl,
-      hasCover: Boolean(coverFile) || (keepCover && Boolean(initial?.hasCover)),
+      coverUrl: nextCoverUrl,
+      hasCover: nextHasCover,
       attachments,
       published,
       publishedAt: initial?.publishedAt || now,
@@ -407,7 +423,7 @@ export function ResourceEditor({ initial, onSaved, onCancel }: Props) {
         {saved ? (
           <a
             className="re__site-link"
-            href={`/recursos/${saved.slug}`}
+            href={resourcePath(saved.slug)}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -478,21 +494,18 @@ export function ResourceEditor({ initial, onSaved, onCancel }: Props) {
               />
             </label>
 
-            <label className="pnl-field re-span-2">
-              <span>Enlace (slug)</span>
-              <span className="re-slug">
-                <span aria-hidden="true">/recursos/</span>
-                <input
-                  value={slug}
-                  onChange={(event) => {
-                    setSlugTouched(true);
-                    setSlug(event.target.value);
-                  }}
-                  placeholder="mi-recurso"
-                  spellCheck={false}
-                />
-              </span>
-            </label>
+            <SlugField
+              className="re-span-2"
+              prefix="/recursos/"
+              value={slug}
+              onChange={(value) => {
+                setSlugTouched(true);
+                setSlug(value);
+              }}
+              placeholder="mi-recurso"
+              maxLength={resourceSlugMax}
+              hint="Se genera desde el título si lo dejás vacío. Solo letras, números y guiones."
+            />
 
             <label className="pnl-field re-span-2" htmlFor={excerptId}>
               <span>Resumen (opcional)</span>
@@ -506,6 +519,32 @@ export function ResourceEditor({ initial, onSaved, onCancel }: Props) {
                 placeholder="Una o dos líneas que se ven en la tarjeta."
               />
             </label>
+
+            <label className="pnl-field re-span-2">
+              <span>Título SEO</span>
+              <input
+                value={seoTitle}
+                onChange={(event) => setSeoTitle(event.target.value)}
+                maxLength={resourceSeoTitleMax}
+                placeholder="Si lo dejás vacío, se usa el título del recurso"
+              />
+            </label>
+
+            <label className="pnl-field re-span-2">
+              <span>Descripción SEO</span>
+              <textarea
+                className="re-textarea"
+                value={seoDescription}
+                onChange={(event) => setSeoDescription(event.target.value)}
+                maxLength={resourceSeoDescriptionMax}
+                rows={2}
+                placeholder="Si la dejás vacía, se usa el resumen del recurso"
+              />
+            </label>
+            <p className="pnl-hint re-span-2">
+              Así aparece esta página en Google. Recomendado: título hasta 60
+              caracteres y descripción hasta 155.
+            </p>
           </div>
 
           <section className="re-cover">

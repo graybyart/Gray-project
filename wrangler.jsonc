@@ -21,6 +21,10 @@
     {
       "binding": "NEXT_INC_CACHE_R2_BUCKET",
       "bucket_name": "grayby-next-cache"
+    },
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "grayby-media"
     }
   ],
   "durable_objects": {

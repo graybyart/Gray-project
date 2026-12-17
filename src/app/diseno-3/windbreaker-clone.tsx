@@ -6,11 +6,8 @@ import type Lenis from "lenis";
 import Swiper from "swiper";
 import { EffectFade, Pagination, Thumbs } from "swiper/modules";
 import { WINDBREAKER_HTML } from "./windbreaker-markup";
-import { renderNewsBanners } from "./news-banners-render";
-import {
-  renderExclusiveVideos,
-  syncExclusiveVideoPlay,
-} from "./exclusive-videos-render";
+import { buildWindbreakerMarkup } from "./windbreaker-dynamic-markup";
+import { syncExclusiveVideoPlay } from "./exclusive-videos-render";
 import type { BookPublic } from "@/content/books";
 import type { NewsBannerPublic } from "@/content/news-banners";
 import type { ExclusiveVideoPublic } from "@/content/exclusive-videos";
@@ -31,7 +28,12 @@ import { applyMarkupTranslations, useLang } from "@/lib/i18n";
 import { setVideoModalOpen } from "@/lib/video-modal";
 import { autoTextColor } from "@/lib/section-colors";
 import { siteMenuLinks } from "@/lib/site-menu-links";
+import {
+  applyHomeAnchors,
+  resolveLegacyHomeAnchor,
+} from "@/lib/routes";
 import { fitLetterTitle, setLetterTitle } from "./letter-title";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 import "./windbreaker-extra.css";
 
 /** power2.inOut: la curva del intro del héroe en denkimokuroku.jp. */
@@ -61,10 +63,27 @@ const BODY_STATES = [
 type HomeHeroConfig = {
   youtubeId: string | null;
   hasVideoFile: boolean;
+  videoFileUrl?: string;
   bannerHref: string;
+  slides?: string[];
+  bannerUrl?: string;
 };
 
-function siteMediaUrl(key: SiteMediaKey, version?: string): string {
+function siteMediaUrl(
+  key: SiteMediaKey,
+  version?: string,
+  width?: number,
+): string {
+  /* Las imágenes nuevas viven en Cloudinary y llegan como URL directa; las antiguas
+     (o las que no existen) siguen usando la ruta de compatibilidad. */
+  if (
+    version &&
+    (version.startsWith("https://") ||
+      version.startsWith("http://") ||
+      version.startsWith("/"))
+  ) {
+    return cloudinaryImageUrl(version, width);
+  }
   return `/api/site-media/${key}${
     version ? `?v=${encodeURIComponent(version)}` : ""
   }`;
@@ -105,41 +124,64 @@ export function WindbreakerClone({
   const [aboutSlot, setAboutSlot] = useState<HTMLElement | null>(null);
 
   const menuImages = useMemo(
-    () => siteMediaKeys.menu.map((key) => siteMediaUrl(key, mediaVersions[key])),
+    () =>
+      siteMediaKeys.menu.map((key) =>
+        siteMediaUrl(key, mediaVersions[key], 1200),
+      ),
     [mediaVersions],
   );
   const aboutImages = useMemo(
     () =>
       siteMediaKeys.about
         .filter((key) => Boolean(mediaVersions[key]))
-        .map((key) => siteMediaUrl(key, mediaVersions[key])),
+        .map((key) => siteMediaUrl(key, mediaVersions[key], 900)),
     [mediaVersions],
   );
   const aboutBackground = mediaVersions["bg-about"]
-    ? siteMediaUrl("bg-about", mediaVersions["bg-about"])
+    ? siteMediaUrl("bg-about", mediaVersions["bg-about"], 1600)
     : null;
   const backgrounds = useMemo(
     () => ({
       novedades: mediaVersions["bg-novedades"]
-        ? siteMediaUrl("bg-novedades", mediaVersions["bg-novedades"])
+        ? siteMediaUrl("bg-novedades", mediaVersions["bg-novedades"], 1600)
         : null,
       videos: mediaVersions["bg-videos"]
-        ? siteMediaUrl("bg-videos", mediaVersions["bg-videos"])
+        ? siteMediaUrl("bg-videos", mediaVersions["bg-videos"], 1600)
         : null,
       libros: mediaVersions["bg-libros"]
-        ? siteMediaUrl("bg-libros", mediaVersions["bg-libros"])
+        ? siteMediaUrl("bg-libros", mediaVersions["bg-libros"], 1600)
         : null,
     }),
     [mediaVersions],
   );
 
-  const brandLogoUrl = siteMediaUrl(
-    siteMediaKeys.logos.letters,
-    mediaVersions[siteMediaKeys.logos.letters],
-  );
-  const roundLogoUrl = siteMediaUrl(
-    siteMediaKeys.logos.round,
-    mediaVersions[siteMediaKeys.logos.round],
+  /* Sin logo subido se usa directo el asset de respaldo: así no se descarga
+     dos veces la misma imagen al pasar por /api/site-media. */
+  const brandLogoUrl = mediaVersions[siteMediaKeys.logos.letters]
+    ? siteMediaUrl(
+        siteMediaKeys.logos.letters,
+        mediaVersions[siteMediaKeys.logos.letters],
+        600,
+      )
+    : "/media/logo-alternative/logo-gris.png";
+  const roundLogoUrl = mediaVersions[siteMediaKeys.logos.round]
+    ? siteMediaUrl(
+        siteMediaKeys.logos.round,
+        mediaVersions[siteMediaKeys.logos.round],
+        400,
+      )
+    : "/media/marca/logo.png?v=20261213";
+
+  const homeMarkup = useMemo(
+    () =>
+      buildWindbreakerMarkup(WINDBREAKER_HTML, {
+        news,
+        videos,
+        hero: { slides: hero.slides, bannerUrl: hero.bannerUrl },
+        tagline: settings.heroTagline,
+        anchors: settings.sectionAnchors,
+      }),
+    [news, videos, hero, settings.heroTagline, settings.sectionAnchors],
   );
 
   /* La sección Landside es un componente React dentro del marcado del clon. */
@@ -167,7 +209,17 @@ export function WindbreakerClone({
         /* Hash mal formado: se ignora. */
         return;
       }
-      const target = id === "top" ? root : document.getElementById(id);
+      let target = id === "top" ? root : document.getElementById(id);
+      if (!target && id !== "top") {
+        /* Si la sección se renombró desde el panel, los links viejos
+           (#libros, #novedades…) siguen llegando al lugar correcto. */
+        const mapped = resolveLegacyHomeAnchor(
+          id,
+          settings.sectionAnchors,
+          siteSettingsDefaults.sectionAnchors,
+        );
+        if (mapped) target = document.getElementById(mapped);
+      }
       if (!target || !root.contains(target)) return;
       lastHashScroll.current = raw;
       window.setTimeout(() => {
@@ -185,27 +237,17 @@ export function WindbreakerClone({
     scrollToHash();
     window.addEventListener("hashchange", scrollToHash);
     return () => window.removeEventListener("hashchange", scrollToHash);
-  }, [lenisRef, landsideSlot, aboutSlot]);
+  }, [lenisRef, landsideSlot, aboutSlot, settings.sectionAnchors]);
 
-  /* Novedades: llegan del servidor. Si la lista está vacía se dejan las de
-     serie que ya vienen en el marcado estático. */
+  /* Ids de las secciones estáticas según las anclas editables del panel. */
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || news.length === 0) return;
-    const track = root.querySelector<HTMLElement>(".wb3-news__track");
-    if (!track) return;
-    renderNewsBanners(track, news);
-  }, [news]);
-
-  /* Videos exclusivos: mismo patrón que Novedades. */
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root || videos.length === 0) return;
-    const carousel = root.querySelector<HTMLElement>(".wb3-vc");
-    if (!carousel) return;
-    renderExclusiveVideos(carousel, videos);
-  }, [videos]);
-
+    if (!root) return;
+    const news = root.querySelector<HTMLElement>(".wb3-news");
+    if (news) news.id = settings.sectionAnchors.news;
+    const videos = root.querySelector<HTMLElement>(".wb3-videos");
+    if (videos) videos.id = settings.sectionAnchors.videos;
+  }, [settings.sectionAnchors]);
 
   /* Fondo blanco del documento: Safari tiñe la barra superior con él. */
   useLayoutEffect(() => {
@@ -496,6 +538,7 @@ export function WindbreakerClone({
       settings.menu,
       lang,
       settings.whatsappPhone,
+      settings.sectionAnchors,
     ).map((item) => {
       const li = document.createElement("li");
       li.className = "l-nav_page__list-item js-nav_item";
@@ -518,7 +561,7 @@ export function WindbreakerClone({
     });
 
     list.replaceChildren(...items);
-  }, [settings.menu, settings.whatsappPhone, lang]);
+  }, [settings.menu, settings.whatsappPhone, settings.sectionAnchors, lang]);
 
   /* Botones negros del header: texto, enlace, idioma y visibilidad desde
      el panel. El tercero puede apuntar a otra sección o a una URL externa. */
@@ -548,7 +591,11 @@ export function WindbreakerClone({
           lang === "en" ? button.labelEn || button.label : button.label;
       }
 
-      const href = button.href.trim();
+      const href = applyHomeAnchors(
+        button.href,
+        settings.sectionAnchors,
+        siteSettingsDefaults.sectionAnchors,
+      );
       if (!href) return;
       link.href = href;
       const external = /^https?:\/\//i.test(href);
@@ -560,7 +607,7 @@ export function WindbreakerClone({
         link.removeAttribute("rel");
       }
     });
-  }, [settings.headerButtons, lang]);
+  }, [settings.headerButtons, settings.sectionAnchors, lang]);
 
   /* Configuraciones: barra del menú, títulos y fondos de sección. */
   useEffect(() => {
@@ -571,6 +618,18 @@ export function WindbreakerClone({
     if (menuButton) menuButton.style.backgroundColor = settings.menuBarColor;
 
     const isEn = lang === "en";
+    const tagline = root.querySelector<HTMLElement>("[data-wb3-tagline]");
+    if (tagline) {
+      const text = (
+        isEn
+          ? settings.heroTaglineEn || settings.heroTagline
+          : settings.heroTagline
+      ).trim();
+      tagline.textContent = text;
+      tagline.classList.toggle("is-empty", !text);
+      if (text) tagline.removeAttribute("aria-hidden");
+      else tagline.setAttribute("aria-hidden", "true");
+    }
     const videosTitle = isEn
       ? settings.videos.titleEn
       : settings.videos.title;
@@ -727,11 +786,15 @@ export function WindbreakerClone({
     root
       .querySelectorAll<HTMLImageElement>("[data-wb3-brand]")
       .forEach((image) => {
-        image.src = brandLogoUrl;
+        if (image.getAttribute("src") !== brandLogoUrl) {
+          image.src = brandLogoUrl;
+        }
       });
 
     const round = root.querySelector<HTMLImageElement>(".wb3-round-logo");
-    if (round) round.src = roundLogoUrl;
+    if (round && round.getAttribute("src") !== roundLogoUrl) {
+      round.src = roundLogoUrl;
+    }
   }, [brandLogoUrl, roundLogoUrl]);
 
   /* Banner bajo Libros: si hay enlace configurado, el clic navega;
@@ -1094,13 +1157,14 @@ export function WindbreakerClone({
       <div
         className="wb3__page"
         suppressHydrationWarning
-        dangerouslySetInnerHTML={{ __html: WINDBREAKER_HTML }}
+        dangerouslySetInnerHTML={{ __html: homeMarkup }}
       />
       <WindbreakerHeroVideo config={hero} />
       {landsideSlot ? (
         createPortal(
           <LandsideSection
             initialBooks={books}
+            anchor={settings.sectionAnchors.books}
             introTitle={
               lang === "en" ? settings.libros.titleEn : settings.libros.title
             }
@@ -1115,6 +1179,7 @@ export function WindbreakerClone({
             settings={settings.about}
             images={aboutImages}
             backgroundImage={aboutBackground}
+            anchor={settings.sectionAnchors.about}
           />,
           aboutSlot,
         )
@@ -1122,7 +1187,10 @@ export function WindbreakerClone({
       <Diseno3Footer
         variant="split"
         brandLogoUrl={brandLogoUrl}
+        footerBanner1Url={mediaVersions["footer-1"]}
+        footerBanner2Url={mediaVersions["footer-2"]}
         social={settings.social}
+        anchors={settings.sectionAnchors}
       />
     </div>
   );

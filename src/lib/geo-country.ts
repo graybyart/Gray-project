@@ -3,14 +3,13 @@ type HeaderReader = { get(name: string): string | null };
 /**
  * País de la visita.
  *
- * En producción manda Cloudflare (`CF-IPCountry`) o Vercel
- * (`x-vercel-ip-country`). En desarrollo local esos headers no existen, así
+ * En producción manda Cloudflare (`CF-IPCountry`). En desarrollo local ese
+ * header no existe, así
  * que se puede fijar `GEO_COUNTRY_FALLBACK=AR` para probar el flujo argentino.
  * Como último recurso se usa la región de `Accept-Language`.
  */
 export function resolveCountry(headers: HeaderReader): string {
-  const geo =
-    headers.get("cf-ipcountry") ?? headers.get("x-vercel-ip-country");
+  const geo = headers.get("cf-ipcountry");
   if (geo?.trim()) return geo.trim().toUpperCase();
 
   if (process.env.NODE_ENV !== "production") {

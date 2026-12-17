@@ -3,7 +3,10 @@ import {
   siteMediaKeys,
   type SiteMediaKey,
 } from "@/content/site-settings";
-import { readSiteMedia } from "@/lib/site-settings";
+import {
+  readSiteMedia,
+  readSiteMediaUrl,
+} from "@/lib/site-settings";
 import { PUBLIC_CACHE } from "@/lib/api-cache";
 import { readEdgeCache, writeEdgeCache } from "@/lib/edge-cache";
 
@@ -46,12 +49,21 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ key: string }> },
 ) {
-  const cached = await readEdgeCache(request);
-  if (cached) return cached;
   const { key } = await context.params;
   if (!ALL_KEYS.has(key)) {
     return new Response("Imagen desconocida", { status: 404 });
   }
+
+  const direct = await readSiteMediaUrl(key as SiteMediaKey);
+  if (direct) {
+    return new Response(null, {
+      status: 307,
+      headers: { Location: direct.url, "Cache-Control": PUBLIC_CACHE },
+    });
+  }
+
+  const cached = await readEdgeCache(request);
+  if (cached) return cached;
 
   const file = await readSiteMedia(key as SiteMediaKey);
   if (!file) {

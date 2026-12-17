@@ -9,7 +9,11 @@ type WindbreakerHeroVideoProps = {
   /** ID de YouTube del vídeo que se muestra en el héroe. */
   videoId?: string;
   /** Configuración leída en el servidor (panel). */
-  config?: { youtubeId: string | null; hasVideoFile: boolean } | null;
+  config?: {
+    youtubeId: string | null;
+    hasVideoFile: boolean;
+    videoFileUrl?: string;
+  } | null;
 };
 
 const EMBED = "https://www.youtube.com/embed";
@@ -27,6 +31,7 @@ export function WindbreakerHeroVideo({
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const customVideo = Boolean(config?.hasVideoFile);
+  const customVideoUrl = config?.videoFileUrl || "/api/home-hero/video";
   const activeYoutube = config?.youtubeId || videoId;
 
   /* En desktop acompaña al borde inferior de la imagen del héroe. En mobile
@@ -144,7 +149,7 @@ export function WindbreakerHeroVideo({
           {customVideo ? (
             <video
               className="wb3-pv__media"
-              src="/api/home-hero/video"
+              src={customVideoUrl}
               autoPlay
               muted
               loop
@@ -203,7 +208,7 @@ export function WindbreakerHeroVideo({
             {customVideo ? (
               <video
                 className="wb3-pv__modal-video"
-                src="/api/home-hero/video"
+                src={customVideoUrl}
                 controls
                 autoPlay
                 playsInline

@@ -14,7 +14,8 @@
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "migrate:media": "node --env-file=.env.local scripts/migrate-media-to-cloudinary.mjs"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "1.20.19",
@@ -25,8 +26,6 @@
     "@tiptap/pm": "^3.35.0",
     "@tiptap/react": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
-    "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.1.0",
     "@whop/elements": "^1.10.0",
     "@whop/elements-react": "^1.10.0",
     "canvas-confetti": "^1.9.4",

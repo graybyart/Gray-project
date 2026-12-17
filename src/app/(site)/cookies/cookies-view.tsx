@@ -2,27 +2,11 @@
 
 import Link from "next/link";
 import { site } from "@/config/site";
-import { useCookieConsent } from "@/components/cookie-consent";
 import { useLang } from "@/lib/i18n";
 
 export function CookiesView() {
   const { lang } = useLang();
   const isEnglish = lang === "en";
-  const { consent, ready, setConsent } = useCookieConsent();
-
-  const state = !ready
-    ? "…"
-    : consent === "accepted"
-      ? isEnglish
-        ? "Accepted"
-        : "Aceptadas"
-      : consent === "rejected"
-        ? isEnglish
-          ? "Rejected"
-          : "Rechazadas"
-        : isEnglish
-          ? "Not chosen yet"
-          : "Sin elegir";
 
   return (
     <div className="py-14 md:py-20">
@@ -43,8 +27,8 @@ export function CookiesView() {
 
         <p className="mt-5 max-w-prose text-lead text-fg-muted">
           {isEnglish
-            ? "What we store, why we ask, and how to change it. Plain language."
-            : "Qué guardamos, por qué te preguntamos y cómo cambiarlo. En simple."}
+            ? "What this site stores and what it does not. Plain language."
+            : "Qué guarda este sitio y qué no. En simple."}
         </p>
 
         <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-16">
@@ -60,8 +44,8 @@ export function CookiesView() {
                   </span>
                   <span>
                     {isEnglish
-                      ? "Your choice, in the browser. It is not a cookie and never reaches the server: it only stops us from asking on every visit. You can delete it whenever you want."
-                      : "Tu elección, en el navegador. No es una cookie y no viaja al servidor: solo sirve para no preguntarte en cada visita. Podés borrarla cuando quieras."}
+                      ? "Your language preference, in the browser. It never reaches the server."
+                      : "Tu preferencia de idioma, en el navegador. No viaja al servidor."}
                   </span>
                 </li>
                 <li className="flex gap-3">
@@ -70,8 +54,8 @@ export function CookiesView() {
                   </span>
                   <span>
                     {isEnglish
-                      ? "If you accept: anonymous visit counting and site performance. It does not identify you or follow you across other sites."
-                      : "Si aceptás: conteo anónimo de visitas y rendimiento del sitio. No te identifica ni te sigue por otros sitios."}
+                      ? "We do not load analytics, advertising or tracking scripts."
+                      : "No cargamos scripts de analítica, publicidad ni seguimiento."}
                   </span>
                 </li>
                 <li className="flex gap-3">
@@ -80,22 +64,11 @@ export function CookiesView() {
                   </span>
                   <span>
                     {isEnglish
-                      ? "If you reject: everything works the same, we just don't measure your visit."
-                      : "Si rechazás: todo funciona igual, simplemente no medimos tu visita."}
+                      ? "The only cookies are technical: the panel session and the purchase process."
+                      : "Las únicas cookies son técnicas: la sesión del panel y el proceso de compra."}
                   </span>
                 </li>
               </ul>
-            </section>
-
-            <section>
-              <h2 className="font-display text-h3 font-bold leading-heading text-fg">
-                {isEnglish ? "Why we ask" : "Por qué te preguntamos"}
-              </h2>
-              <p className="mt-3 text-body leading-relaxed text-fg-muted">
-                {isEnglish
-                  ? "Measuring is optional, so nothing loads until you decide. That is why the notice appears once and your answer is remembered."
-                  : "La medición es opcional, así que no se carga nada hasta que decidas. Por eso el aviso aparece una vez y tu respuesta queda guardada."}
-              </p>
             </section>
 
             <section>
@@ -143,32 +116,6 @@ export function CookiesView() {
             </section>
           </div>
 
-          <aside className="lg:sticky lg:top-10 lg:self-start">
-            <div className="border-2 border-ink-deep bg-surface p-6 shadow-[5px_5px_0_var(--ink-deep)]">
-              <p className="eyebrow">{isEnglish ? "Your choice" : "Tu elección"}</p>
-              <p className="mt-3 font-display text-h3 font-bold text-fg">
-                {state}
-              </p>
-              <div className="mt-4 flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConsent("accepted")}
-                  aria-pressed={consent === "accepted"}
-                  className="min-h-11 rounded-full bg-ink-deep px-5 text-small font-bold text-surface transition-colors duration-150 ease-out hover:bg-ink"
-                >
-                  {isEnglish ? "Accept analytics" : "Aceptar analítica"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConsent("rejected")}
-                  aria-pressed={consent === "rejected"}
-                  className="min-h-11 rounded-full bg-fg/10 px-5 text-small font-bold text-fg transition-colors duration-150 ease-out hover:bg-fg/20"
-                >
-                  {isEnglish ? "Reject" : "Rechazar"}
-                </button>
-              </div>
-            </div>
-          </aside>
         </div>
       </div>
     </div>

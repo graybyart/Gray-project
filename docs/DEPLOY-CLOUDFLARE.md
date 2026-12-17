@@ -20,7 +20,7 @@ Estado: **propuesta**, no ejecutada. Revisar antes de empezar.
 | Sistema de archivos | `node:fs` en `hero-panel-store`, `hero-banner-store` (fallbacks) y `site-menu` (código muerto) |
 | Imágenes | `next/image` con `remotePatterns` (1 host) y muchas locales |
 | Estáticos | 352 archivos, 151 MB, ninguno >25 MB |
-| Analytics | `@vercel/analytics` y `@vercel/speed-insights` en 3 puntos |
+| Analytics | Sin scripts de analítica (se retiraron los de Vercel) |
 | Build | `node scripts/prepare-next-dev.mjs && next build` (hack de disco externo macOS) |
 | Paquete | pnpm 12.8.1, Node 24 local |
 
@@ -43,7 +43,7 @@ Consecuencia directa: los `headers()` de `next.config.ts` para `/fonts`,
 - `opennextjs-cloudflare build`: OK.
 - `wrangler deploy --dry-run`: **9 244,50 KiB sin comprimir / 1 947,96 KiB gzip**
   → cabe en el plan Free (límite 3 MiB). No hace falta Paid por tamaño.
-- `wrangler dev` local: `/`, `/details-product`, `/details-product/window-seat`,
+- `wrangler dev` local: `/`, `/libros`, `/libros/window-seat`,
   `/recursos`, `/api/books`, `/api/resource-asset/1`, `/panel`, `/gracias`,
   `/sitemap.xml`, `/robots.txt` → **200**. Datos de Supabase cargados.
 - `public/_headers` verificado en local: `/_next/static/*` y `/media/*` con sus
@@ -207,7 +207,7 @@ Consecuencias:
 2. `pnpm deploy` → URL `*.workers.dev`.
 3. Checklist mínimo:
    - `/` (home con datos de Supabase)
-   - `/details-product` y `?product=slug`
+   - `/libros` y `?product=slug` (y redirección desde `/details-product`)
    - `/panel` (login con `ADMIN_PASSWORD` y guardado de un libro)
    - `/recursos`, PDFs, vídeos con `Range`
    - `/gracias?libro=...`
@@ -222,7 +222,7 @@ aborda en la fase 3; no antes.
 | --- | --- |
 | `hero-panel-store`, `hero-banner-store` | Sustituir el fallback `readFile(process.cwd()/public/...)` por import del asset o URL pública |
 | `site-menu.ts` | Borrar: no lo importa nadie |
-| `@vercel/analytics` | Quitar o cambiar a Cloudflare Web Analytics |
+| `@vercel/analytics` | Retirado del proyecto |
 | `next/image` | Elegir: binding `IMAGES` (Cloudflare Images, de pago) o `unoptimized` / loader custom |
 | `updateTag` | Verificar que invalida en Cloudflare; si no, usar `revalidateTag`/`revalidatePath` |
 | `partialPrefetching` | Verificar que no rompe; es opción experimental |
@@ -242,7 +242,7 @@ aborda en la fase 3; no antes.
 1. Añadir el dominio a Cloudflare y cambiar nameservers si está fuera.
 2. Workers → Custom Domain sobre el Worker.
 3. SSL automático.
-4. Cloudflare Web Analytics si se retira la de Vercel.
+4. (Opcional) Cloudflare Web Analytics si se quiere medir tráfico.
 
 ## Fase 6 — CI/CD (opcional)
 
@@ -291,3 +291,39 @@ luego arreglos + dominio.
 ## Decisiones pendientes
 
 1. Dominio: se resolverá al final con `workers.dev` como banco de pruebas.
+
+
+
+---
+
+## Medios en Cloudinary (sin pasar por el Worker)
+
+Las imágenes, vídeos y archivos subidos desde el panel ya no se sirven por
+`/api/...`: se suben a la cuenta de Cloudinary del proyecto y la base guarda la
+URL pública directa (`https://res.cloudinary.com/<cloud>/...`). El navegador
+los pide directo a Cloudinary, sin gastar CPU del Worker ni tráfico de Supabase.
+
+- Variables de servidor: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
+  `CLOUDINARY_API_SECRET` (secretos del Worker; también en `.env.local` para
+  desarrollo local).
+- Las imágenes raster se suben y sirven con `f_auto,q_auto` (formato y calidad
+  automáticos).
+- Las rutas `/api/...` de medios antiguos solo redirigen a Cloudinary (o sirven
+  el binario viejo si todavía no se migró esa fila).
+- El binding `MEDIA_BUCKET` de R2 se conserva solo para poder borrar objetos del
+  intento anterior; las subidas nuevas no lo usan.
+
+### Puesta en marcha (una sola vez)
+
+1. Ejecutar `supabase/media_storage.sql` en el SQL Editor de Supabase (agrega
+   `media_url` a `home_hero`, `site_media`, `hero_panels` y `hero_banners`).
+2. Migrar los binarios existentes a Cloudinary:
+
+   ```bash
+   pnpm migrate:media --dry-run   # ver qué se subiría
+   pnpm migrate:media             # subir y actualizar Supabase
+   ```
+
+3. `pnpm deploy`.
+
+El script es idempotente: las filas que ya tienen URL en Cloudinary se omiten.

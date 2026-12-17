@@ -20,6 +20,11 @@ import {
   type NewsBannerRecord,
 } from "@/content/news-banners";
 import { createSupabaseAdmin } from "@/lib/supabase/client";
+import {
+  deleteMediaByUrl,
+  isStoredMediaUrl,
+  uploadMedia,
+} from "@/lib/media-storage";
 
 export {
   newsBannerDefaults,
@@ -155,6 +160,21 @@ export async function newsBannersReady(): Promise<boolean> {
   return !error;
 }
 
+/** URL directa del banner si ya vive en Cloudinary (o es una URL manual). */
+export async function readNewsBannerUrl(id: number): Promise<string | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  if (!process.env.SUPABASE_SECRET_KEY) return null;
+  const supabase = createSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("image_url")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  const url = String(data.image_url ?? "").trim();
+  return url || null;
+}
+
 export async function readNewsBannerFile(
   id: number,
 ): Promise<{ bytes: Buffer; contentType: string } | null> {
@@ -208,11 +228,29 @@ export async function saveNewsBanner(
     updated_at: new Date().toISOString(),
   };
 
+  let previousUrl: string | null = null;
+  if (input.id) {
+    const { data: current } = await supabase
+      .from(TABLE)
+      .select("image_url")
+      .eq("id", input.id)
+      .maybeSingle();
+    previousUrl = current?.image_url ? String(current.image_url) : null;
+  }
+
+  let uploadedUrl: string | null = null;
   if (image) {
-    /* Un archivo nuevo sustituye a la URL: una sola fuente de imagen. */
-    patch.content_type = contentTypes[image.extension] ?? "image/webp";
-    patch.image = `\\x${image.bytes.toString("hex")}`;
-    patch.image_url = "";
+    /* La subida va directo a Cloudinary: la web usa la URL pública sin pasar por /api. */
+    const uploaded = await uploadMedia({
+      bytes: image.bytes,
+      contentType: contentTypes[image.extension] ?? "image/webp",
+      extension: image.extension,
+      folder: "novedades",
+    });
+    uploadedUrl = uploaded.url;
+    patch.image_url = uploaded.url;
+    patch.content_type = null;
+    patch.image = null;
   } else if (imageUrl) {
     /* URL elegida: se descarta el binario anterior. */
     patch.content_type = null;
@@ -224,12 +262,24 @@ export async function saveNewsBanner(
       .from(TABLE)
       .update(patch)
       .eq("id", input.id);
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (uploadedUrl) await deleteMediaByUrl(uploadedUrl);
+      throw new Error(error.message);
+    }
+    if (
+      uploadedUrl &&
+      previousUrl &&
+      previousUrl !== uploadedUrl &&
+      isStoredMediaUrl(previousUrl)
+    ) {
+      await deleteMediaByUrl(previousUrl);
+    }
     return input.id;
   }
 
   const existing = await fetchBanners();
   if (existing.length >= newsBannerMax) {
+    if (uploadedUrl) await deleteMediaByUrl(uploadedUrl);
     throw new Error(`Máximo ${newsBannerMax} banners.`);
   }
 
@@ -238,14 +288,23 @@ export async function saveNewsBanner(
     .insert({ ...patch, position: existing.length })
     .select("id")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (uploadedUrl) await deleteMediaByUrl(uploadedUrl);
+    throw new Error(error.message);
+  }
   return Number(data.id);
 }
 
 export async function deleteNewsBanner(id: number): Promise<void> {
   const supabase = createSupabaseAdmin();
+  const { data: current } = await supabase
+    .from(TABLE)
+    .select("image_url")
+    .eq("id", id)
+    .maybeSingle();
   const { error } = await supabase.from(TABLE).delete().eq("id", id);
   if (error) throw new Error(error.message);
+  if (current?.image_url) await deleteMediaByUrl(String(current.image_url));
   await compactPositions();
 }
 

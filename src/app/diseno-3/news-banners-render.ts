@@ -2,6 +2,7 @@ import {
   normalizeNewsHref,
   type NewsBannerPublic,
 } from "@/content/news-banners";
+import { cloudinaryImageUrl, cloudinarySrcSet } from "@/lib/cloudinary-image";
 
 /**
  * Sustituye los banners estáticos de NOVEDADES por los del panel.
@@ -33,7 +34,12 @@ export function renderNewsBanners(
 
     if (banner.imageUrl) {
       const img = document.createElement("img");
-      img.src = banner.imageUrl;
+      img.src = cloudinaryImageUrl(banner.imageUrl, 1200);
+      const srcSet = cloudinarySrcSet(banner.imageUrl, [480, 800, 1200]);
+      if (srcSet) {
+        img.srcset = srcSet;
+        img.sizes = "(min-width: 900px) 32vw, 96vw";
+      }
       img.alt = banner.title || "Novedad";
       img.loading = "lazy";
       img.decoding = "async";

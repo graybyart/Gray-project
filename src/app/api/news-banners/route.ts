@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readNewsBanners } from "@/lib/news-banners";
 import type { NewsBannerPublic } from "@/content/news-banners";
 import { PUBLIC_CACHE } from "@/lib/api-cache";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 
 /** Lista viva de los banners de Novedades para la home. */
 export async function GET() {
@@ -11,11 +12,13 @@ export async function GET() {
     title: banner.title,
     subtitle: banner.subtitle,
     href: banner.href,
-    imageUrl:
+    imageUrl: cloudinaryImageUrl(
       banner.imageUrl ||
-      (banner.hasImage
-        ? `/api/news-banner/${banner.id}?v=${encodeURIComponent(banner.updatedAt)}`
-        : ""),
+        (banner.hasImage
+          ? `/api/news-banner/${banner.id}?v=${encodeURIComponent(banner.updatedAt)}`
+          : ""),
+      1200,
+    ),
   }));
 
   return NextResponse.json(

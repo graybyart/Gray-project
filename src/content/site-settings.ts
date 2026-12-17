@@ -87,11 +87,50 @@ export type BookNotes = {
   en: string[];
 };
 
+/** Secciones de la home con link directo editable desde el panel. */
+export const homeSectionIds = ["news", "videos", "books", "about"] as const;
+
+export type HomeSectionId = (typeof homeSectionIds)[number];
+
+/** Ancla (sin `#`) de cada sección de la home. */
+export type HomeSectionAnchors = Record<HomeSectionId, string>;
+
+export const homeSectionNames: Record<HomeSectionId, string> = {
+  news: "Novedades",
+  videos: "Videos",
+  books: "Libros",
+  about: "Sobre mí",
+};
+
+export const homeSectionAnchorMax = 40;
+
+/** Límites de los textos SEO editables y del texto bajo el logo. */
+export const siteHeroTaglineMax = 300;
+export const siteSeoTitleMax = 120;
+export const siteSeoDescriptionMax = 320;
+
+/** Títulos y descripciones que se muestran en Google y al compartir. */
+export type SiteSeoSettings = {
+  homeTitle: string;
+  homeDescription: string;
+  booksTitle: string;
+  booksDescription: string;
+  resourcesTitle: string;
+  resourcesDescription: string;
+};
+
 export type SiteSettings = {
   /** Color de la barra fija del menú (la lengüeta de la derecha). */
   menuBarColor: string;
   /** Número de WhatsApp en formato internacional, solo dígitos. */
   whatsappPhone: string;
+  /** Texto breve bajo el logo redondo de la portada (ES / EN). */
+  heroTagline: string;
+  heroTaglineEn: string;
+  /** SEO editable de la portada y de las páginas de sección. */
+  seo: SiteSeoSettings;
+  /** Enlaces directos (`/#…) de las secciones de la home, editables. */
+  sectionAnchors: HomeSectionAnchors;
   /** Textos visibles del menú, por sección fija. */
   menu: SiteMenuSettings;
   /** Texto, enlace y visibilidad de los botones del header. */
@@ -164,6 +203,22 @@ export type SiteSettings = {
 export const siteSettingsDefaults: SiteSettings = {
   menuBarColor: "#1d1d1f",
   whatsappPhone: site.whatsappPhone,
+  heroTagline: "",
+  heroTaglineEn: "",
+  seo: {
+    homeTitle: "",
+    homeDescription: "",
+    booksTitle: "",
+    booksDescription: "",
+    resourcesTitle: "",
+    resourcesDescription: "",
+  },
+  sectionAnchors: {
+    news: "novedades",
+    videos: "videos",
+    books: "libros",
+    about: "sobre-mi",
+  },
   menu: {
     home: { label: "Inicio", labelEn: "Home" },
     news: { label: "Novedades", labelEn: "News" },
@@ -303,6 +358,26 @@ export type SiteMediaKey =
 
 export type SiteMediaVersions = Partial<Record<SiteMediaKey, string>>;
 
+/** Imágenes del footer ya resueltas (Cloudinary o respaldo directo). */
+export type SiteFooterMedia = {
+  brandLogoUrl: string;
+  footerBanner1Url: string;
+  footerBanner2Url: string;
+};
+
+/**
+ * Respaldo directo del footer cuando una imagen no está cargada en la base.
+ * Nunca apunta a /api/site-media: así las páginas internas no duplican
+ * descargas ni dependen de la ruta de compatibilidad.
+ */
+export const footerMediaDefaults: SiteFooterMedia = {
+  brandLogoUrl: "/media/logo-alternative/logo-gris.png",
+  footerBanner1Url:
+    "https://lds-img.finalfantasyxiv.com/h/m/3n6GaWJzqSFh4SknUACjViTxTo.jpg",
+  footerBanner2Url:
+    "https://lds-img.finalfantasyxiv.com/h/m/3n6GaWJzqSFh4SknUACjViTxTo.jpg",
+};
+
 export const siteMediaLabels: Record<SiteMediaKey, string> = {
   favicon: "Favicon",
   "logo-letters": "Logo GRAYBY (letras)",
@@ -350,6 +425,44 @@ function object(value: unknown): Record<string, unknown> {
     : {};
 }
 
+/** Normaliza un ancla de sección: sin `#`, minúsculas, guiones y sin acentos. */
+export function normalizeSectionAnchor(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .replace(/^#+/, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, homeSectionAnchorMax)
+    .replace(/-+$/g, "");
+}
+
+/** Mezcla las anclas guardadas con las de fábrica y evita duplicados. */
+export function normalizeSectionAnchors(value: unknown): HomeSectionAnchors {
+  const data = object(value);
+  const defaults = siteSettingsDefaults.sectionAnchors;
+  const result: HomeSectionAnchors = { ...defaults };
+  const used = new Set<string>();
+  for (const id of homeSectionIds) {
+    const fallback = defaults[id];
+    let next = normalizeSectionAnchor(data[id]) || fallback;
+    if (used.has(next)) next = fallback;
+    let suffix = 2;
+    const base = next;
+    while (used.has(next)) {
+      const tail = `-${suffix}`;
+      next = `${base.slice(0, Math.max(1, homeSectionAnchorMax - tail.length))}${tail}`;
+      suffix += 1;
+    }
+    used.add(next);
+    result[id] = next;
+  }
+  return result;
+}
+
 /** Mezcla lo guardado con los valores por defecto, sin perder campos nuevos. */
 export function normalizeSiteSettings(value: unknown): SiteSettings {
   const data = object(value);
@@ -363,7 +476,12 @@ export function normalizeSiteSettings(value: unknown): SiteSettings {
   const headerButtons = object(data.headerButtons);
   const shop = object(data.shop);
   const bookNotes = object(data.bookNotes);
+  const seo = object(data.seo);
   const d = siteSettingsDefaults;
+  const seoText = (value: unknown, max: number) =>
+    text(value, "").replace(/\s+/g, " ").trim().slice(0, max);
+  const tagline = (value: unknown, fallback: string) =>
+    text(value, fallback).replace(/\s+/g, " ").trim().slice(0, siteHeroTaglineMax);
 
   const menuItem = (id: SiteMenuItemId): SiteMenuItem => {
     const value = object(menu[id]);
@@ -447,6 +565,20 @@ export function normalizeSiteSettings(value: unknown): SiteSettings {
     menuBarColor: text(data.menuBarColor, d.menuBarColor),
     whatsappPhone:
       normalizeWhatsappPhone(data.whatsappPhone) || d.whatsappPhone,
+    heroTagline: tagline(data.heroTagline, d.heroTagline),
+    heroTaglineEn: tagline(data.heroTaglineEn, d.heroTaglineEn),
+    seo: {
+      homeTitle: seoText(seo.homeTitle, siteSeoTitleMax),
+      homeDescription: seoText(seo.homeDescription, siteSeoDescriptionMax),
+      booksTitle: seoText(seo.booksTitle, siteSeoTitleMax),
+      booksDescription: seoText(seo.booksDescription, siteSeoDescriptionMax),
+      resourcesTitle: seoText(seo.resourcesTitle, siteSeoTitleMax),
+      resourcesDescription: seoText(
+        seo.resourcesDescription,
+        siteSeoDescriptionMax,
+      ),
+    },
+    sectionAnchors: normalizeSectionAnchors(data.sectionAnchors),
     menu: Object.fromEntries(
       siteMenuItemIds.map((id) => [id, menuItem(id)]),
     ) as SiteMenuSettings,

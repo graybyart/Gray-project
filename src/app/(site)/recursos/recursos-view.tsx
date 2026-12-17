@@ -6,6 +6,8 @@ import {
   resourceCoverSrc,
   type ResourceRecord,
 } from "@/content/resources";
+import { resourcePath } from "@/lib/routes";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 import { useLang } from "@/lib/i18n";
 import "./recursos.css";
 
@@ -45,13 +47,13 @@ export function RecursosView({ items }: { items: ResourceRecord[] }) {
                 <li key={item.id}>
                   <Link
                     className={`rec-card${cover ? "" : " rec-card--empty"}`}
-                    href={`/recursos/${item.slug}`}
+                    href={resourcePath(item.slug)}
                   >
                     <div className="rec-card__media">
                       {cover ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={cover}
+                          src={cloudinaryImageUrl(cover, 800)}
                           alt=""
                           loading="lazy"
                           decoding="async"

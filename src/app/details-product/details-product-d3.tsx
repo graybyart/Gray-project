@@ -22,8 +22,12 @@ import { localizeLibro, localizeLibros } from "@/content/libros-i18n";
 import {
   siteSettingsDefaults,
   type BookNotes,
+  type HomeSectionAnchors,
+  type SiteFooterMedia,
   type SiteMenuSettings,
 } from "@/content/site-settings";
+import { homeSectionHref } from "@/lib/routes";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 import { pick, useLang } from "@/lib/i18n";
 import { detectArgentina } from "@/lib/geo-client";
 import { setVideoModalOpen } from "@/lib/video-modal";
@@ -112,7 +116,7 @@ function HeroGallery({
             <img
               key={`${item.src}-${index}`}
               className={`d3p-gallery__img${active ? " is-active" : ""}`}
-              src={item.src}
+              src={cloudinaryImageUrl(item.src, 1600)}
               alt={index === 0 ? alt : `${pick(lang, "Muestra del libro", "Book preview")} ${index}`}
               loading={index === 0 ? "eager" : "lazy"}
               aria-hidden={active ? undefined : true}
@@ -198,7 +202,7 @@ function ChapterTopics({ temas }: { temas: readonly TemaVista[] }) {
         <div className="d3p-topics__cover">
           <img
             className="d3p-topics__img"
-            src={tema.imagen}
+            src={cloudinaryImageUrl(tema.imagen, 900)}
             alt={`${pick(lang, "Portada", "Cover")} — ${tema.titulo}`}
             loading="lazy"
           />
@@ -257,7 +261,7 @@ function TopicGallery({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             className="d3p-topic-gallery__media"
-            src={current.src}
+            src={cloudinaryImageUrl(current.src, 1600)}
             alt={alt}
           />
         )}
@@ -402,6 +406,8 @@ export function DetailsProductView({
   buyLabel = siteSettingsDefaults.shop.buyLabel,
   buyLabelEn = siteSettingsDefaults.shop.buyLabelEn,
   bookNotes = siteSettingsDefaults.bookNotes,
+  sectionAnchors = siteSettingsDefaults.sectionAnchors,
+  footerMedia,
 }: {
   initialBook?: BookDetailData | null;
   /** Textos editables del menú del sitio. */
@@ -413,6 +419,10 @@ export function DetailsProductView({
   buyLabelEn?: string;
   /** Notas al pie del slide 3, en ambos idiomas. */
   bookNotes?: BookNotes;
+  /** Anclas editables de las secciones de la home. */
+  sectionAnchors?: HomeSectionAnchors;
+  /** Logo y banners del footer resueltos (Cloudinary o respaldo directo). */
+  footerMedia?: SiteFooterMedia;
 }) {
   const searchParams = useSearchParams();
   const { lang, t } = useLang();
@@ -487,7 +497,10 @@ export function DetailsProductView({
 
   const goBack = () => {
     window.location.assign(
-      new URL("/#libros", window.location.origin).toString(),
+      new URL(
+        homeSectionHref(sectionAnchors, "books"),
+        window.location.origin,
+      ).toString(),
     );
   };
 
@@ -672,7 +685,11 @@ export function DetailsProductView({
                         className={`d3p-video${index === 1 ? " d3p-video--b" : ""}`}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={media.src} alt="" loading="lazy" />
+                        <img
+                          src={cloudinaryImageUrl(media.src, 900)}
+                          alt=""
+                          loading="lazy"
+                        />
                       </span>
                     ),
                   )}
@@ -728,7 +745,11 @@ export function DetailsProductView({
       <section className="d3p-end">
         <div className="d3p-offer">
           <div className="d3p-offer__cover">
-            <img src={endImageSrc} alt={endImageAlt} loading="lazy" />
+            <img
+              src={cloudinaryImageUrl(endImageSrc, 900)}
+              alt={endImageAlt}
+              loading="lazy"
+            />
             {!initialBook ? (
               <span className="d3p-offer__seal" aria-hidden>
                 −{AHORRO_PCT}%
@@ -804,19 +825,10 @@ export function DetailsProductView({
             ) : null}
           </div>
 
-          {/* En tablet estas notas salen de la columna y van centradas debajo. */}
-          {notes.length > 0 ? (
-            <ul className="d3p-offer__notes d3p-offer__notes--outside">
-              {notes.map((note, index) => (
-                <li key={`${note}-${index}`}>{note}</li>
-              ))}
-            </ul>
-          ) : null}
-
           <nav className="d3p-menu" aria-label={t("Menú del sitio")}>
             <p className="d3p-menu__kicker">{t("Menú")}</p>
             <ul>
-              {siteMenuLinks(menu, lang, whatsappPhone).map((item) => (
+              {siteMenuLinks(menu, lang, whatsappPhone, sectionAnchors).map((item) => (
                 <li key={item.id}>
                   {item.external ? (
                     <a
@@ -837,7 +849,14 @@ export function DetailsProductView({
       </section>
 
       <div className="wb3">
-        <Diseno3Footer variant="split" basePath="/" />
+        <Diseno3Footer
+          variant="split"
+          basePath="/"
+          anchors={sectionAnchors}
+          brandLogoUrl={footerMedia?.brandLogoUrl}
+          footerBanner1Url={footerMedia?.footerBanner1Url}
+          footerBanner2Url={footerMedia?.footerBanner2Url}
+        />
       </div>
 
       {checkoutOpen && whopPlanId ? (

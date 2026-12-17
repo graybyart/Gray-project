@@ -22,6 +22,7 @@ import {
   newsBannerTitleMax,
   normalizeNewsHref,
   normalizeNewsImageUrl,
+  readNewsBannerUrl,
   saveNewsBanner as saveNewsBannerRecord,
 } from "@/lib/news-banners";
 import {
@@ -31,6 +32,8 @@ import {
   exclusiveVideoUrlMax,
   moveExclusiveVideo as moveExclusiveVideoRecord,
   normalizeMediaUrl,
+  readExclusiveVideoFileUrl,
+  readExclusiveVideoPosterUrl,
   saveExclusiveVideo as saveExclusiveVideoRecord,
 } from "@/lib/exclusive-videos";
 import {
@@ -43,6 +46,7 @@ import {
   deletePromotion as deletePromotionRecord,
   deletePromotionImage as deletePromotionImageRecord,
   readPromotion,
+  readPromotionImageUrl,
   savePromotion as savePromotionRecord,
 } from "@/lib/promotion";
 import {
@@ -50,11 +54,15 @@ import {
   bookDetailMax,
   bookImageExtension,
   bookMediaUrlMax,
+  bookSeoDescriptionMax,
+  bookSeoTitleMax,
+  bookSlugMax,
   bookTitleMax,
   bookTopicMax,
   bookUrlMax,
   bookVideoExtension,
   deleteBook as deleteBookRecord,
+  normalizeBookSlug,
   parseWhopPlanId,
   moveBook as moveBookRecord,
   parseBookTopics,
@@ -69,6 +77,7 @@ import { isSocialIconId } from "@/content/social-icons";
 import { parseYoutubeVideoId } from "@/lib/youtube";
 import {
   deleteResource as deleteResourceRecord,
+  readResourceBySlug,
   saveResource as saveResourceRecord,
   saveResourceAsset,
 } from "@/lib/resources";
@@ -82,17 +91,28 @@ import {
   resourceImageExtension,
   resourceImageMaxBytes,
   resourceFileMaxBytes,
+  resourceSeoDescriptionMax,
+  resourceSeoTitleMax,
   resourceSlugMax,
   resourceTitleMax,
   type ResourceAttachment,
 } from "@/content/resources";
 import { isPanelAdmin } from "@/lib/panel-admin-session";
 import {
+  homeSectionIds,
+  homeSectionNames,
+  normalizeSectionAnchor,
   normalizeSiteSettings,
+  siteHeroTaglineMax,
   siteMediaKeys,
   siteMenuItemIds,
+  siteSeoDescriptionMax,
+  siteSeoTitleMax,
+  siteSettingsDefaults,
+  type HomeSectionAnchors,
   type SiteMediaKey,
   type SiteMenuSettings,
+  type SiteSeoSettings,
   type SiteSocialCustomLink,
 } from "@/content/site-settings";
 import {
@@ -116,6 +136,7 @@ export type PanelResult = { ok: true } | { ok: false; message: string };
 function revalidateHome() {
   revalidatePath("/");
   revalidatePath("/panel");
+  revalidatePath("/libros", "layout");
   revalidateTag("home-data", "max");
   revalidateTag("books", "max");
 }
@@ -262,6 +283,11 @@ export type NewsSaveResult =
       ok: true;
       id: number;
       slug?: string;
+      previousSlug?: string;
+      imageUrl?: string;
+      hasImage?: boolean;
+      posterUrl?: string;
+      videoUrl?: string;
       media?: {
         gallery: BookMediaItem[];
         feature1: BookMediaItem | null;
@@ -354,7 +380,8 @@ export async function saveNewsBanner(
       image,
     });
     revalidateHome();
-    return { ok: true, id: savedId };
+    const savedImageUrl = (await readNewsBannerUrl(savedId)) ?? "";
+    return { ok: true, id: savedId, imageUrl: savedImageUrl };
   } catch (error) {
     return { ok: false, message: newsStorageMessage(error) };
   }
@@ -498,7 +525,12 @@ export async function saveExclusiveVideo(
       video,
     });
     revalidateHome();
-    return { ok: true, id: savedId };
+    return {
+      ok: true,
+      id: savedId,
+      posterUrl: (await readExclusiveVideoPosterUrl(savedId)) ?? "",
+      videoUrl: (await readExclusiveVideoFileUrl(savedId)) ?? "",
+    };
   } catch (error) {
     return { ok: false, message: videoStorageMessage(error) };
   }
@@ -548,6 +580,9 @@ function bookStorageMessage(error: unknown): string {
   if (/SUPABASE_SECRET_KEY/i.test(message)) {
     return "Falta SUPABASE_SECRET_KEY en el entorno del servidor.";
   }
+  if (/duplicate|unique/i.test(message)) {
+    return "Ese enlace (slug) ya está en uso.";
+  }
   if (/landside_books|schema cache|PGRST/i.test(message)) {
     return "Falta la tabla. Ejecuta supabase/landside_books.sql en el SQL Editor de Supabase.";
   }
@@ -566,9 +601,13 @@ export async function saveBook(formData: FormData): Promise<NewsSaveResult> {
   }
 
   const title = String(formData.get("title") ?? "").trim();
+  const rawSlug = String(formData.get("slug") ?? "").trim();
+  const slug = normalizeBookSlug(rawSlug);
   const detail = String(formData.get("detail") ?? "").trim();
   const detailTitle = String(formData.get("detailTitle") ?? "").trim();
   const detailSubtitle = String(formData.get("detailSubtitle") ?? "").trim();
+  const seoTitle = String(formData.get("seoTitle") ?? "").trim();
+  const seoDescription = String(formData.get("seoDescription") ?? "").trim();
   const rawImageUrl = String(formData.get("imageUrl") ?? "").trim();
   const endEyebrow = String(formData.get("endEyebrow") ?? "").trim();
   const endTitle = String(formData.get("endTitle") ?? "").trim();
@@ -592,6 +631,15 @@ export async function saveBook(formData: FormData): Promise<NewsSaveResult> {
       message: `El título admite como máximo ${bookTitleMax} caracteres.`,
     };
   }
+  if (rawSlug && !slug) {
+    return {
+      ok: false,
+      message: "El enlace (slug) solo admite letras, números y guiones.",
+    };
+  }
+  if (rawSlug.length > bookSlugMax + 40) {
+    return { ok: false, message: "El enlace (slug) es demasiado largo." };
+  }
   if (detail.length > bookDetailMax) {
     return {
       ok: false,
@@ -603,6 +651,18 @@ export async function saveBook(formData: FormData): Promise<NewsSaveResult> {
   }
   if (detailSubtitle.length > 400) {
     return { ok: false, message: "El subtítulo del detalle es demasiado largo." };
+  }
+  if (seoTitle.length > bookSeoTitleMax) {
+    return {
+      ok: false,
+      message: `El título SEO admite como máximo ${bookSeoTitleMax} caracteres.`,
+    };
+  }
+  if (seoDescription.length > bookSeoDescriptionMax) {
+    return {
+      ok: false,
+      message: `La descripción SEO admite como máximo ${bookSeoDescriptionMax} caracteres.`,
+    };
   }
   if (endEyebrow.length > 90 || endTitle.length > 90) {
     return { ok: false, message: "El rótulo o el título del slide 3 es demasiado largo." };
@@ -809,10 +869,13 @@ export async function saveBook(formData: FormData): Promise<NewsSaveResult> {
   try {
     const saved = await saveBookRecord({
       id,
+      slug,
       title,
       detail,
       detailTitle,
       detailSubtitle,
+      seoTitle,
+      seoDescription,
       imageUrl: rawImageUrl,
       topics,
       gallery,
@@ -836,11 +899,20 @@ export async function saveBook(formData: FormData): Promise<NewsSaveResult> {
        el formulario mientras React desmontaba los inputs de imagen. */
     revalidateTag("books", "max");
     revalidateTag("home-data", "max");
+    revalidatePath("/libros", "layout");
+    revalidatePath("/libros");
+    revalidatePath(`/libros/${saved.slug}`);
+    if (saved.previousSlug && saved.previousSlug !== saved.slug) {
+      revalidatePath(`/libros/${saved.previousSlug}`);
+    }
     const savedBook = await readBookBySlug(saved.slug);
     return {
       ok: true,
       id: saved.id,
       slug: saved.slug,
+      previousSlug: saved.previousSlug,
+      imageUrl: savedBook?.imageUrl ?? "",
+      hasImage: savedBook?.hasImage ?? Boolean(image),
       media: savedBook
         ? {
             gallery: savedBook.gallery,
@@ -907,7 +979,7 @@ function promotionStorageMessage(error: unknown): string {
 }
 
 export type PromotionSaveResult =
-  | { ok: true; id: number }
+  | { ok: true; id: number; imageUrl?: string; hasImage?: boolean }
   | { ok: false; message: string };
 
 export async function savePromotion(
@@ -986,7 +1058,13 @@ export async function savePromotion(
       image,
     });
     revalidateHome();
-    return { ok: true, id: savedId };
+    const saved = await readPromotion(savedId);
+    return {
+      ok: true,
+      id: savedId,
+      imageUrl: (await readPromotionImageUrl(savedId)) ?? saved?.imageUrl ?? "",
+      hasImage: saved?.hasImage ?? false,
+    };
   } catch (error) {
     return { ok: false, message: promotionStorageMessage(error) };
   }
@@ -1040,13 +1118,19 @@ function resourcesStorageMessage(error: unknown): string {
 }
 
 export type ResourceSaveResult =
-  | { ok: true; id: number; slug: string }
+  | {
+      ok: true;
+      id: number;
+      slug: string;
+      coverUrl?: string;
+      hasCover?: boolean;
+    }
   | { ok: false; message: string };
 
 export type ResourceAssetResult =
   | {
       ok: true;
-      asset: ResourceAttachment & { kind: "image" | "file" };
+      asset: ResourceAttachment & { kind: "image" | "file"; url: string };
     }
   | { ok: false; message: string };
 
@@ -1071,6 +1155,8 @@ export async function saveResource(
 
   const title = String(formData.get("title") ?? "").trim();
   const slug = normalizeResourceSlug(formData.get("slug"));
+  const seoTitle = String(formData.get("seoTitle") ?? "").trim();
+  const seoDescription = String(formData.get("seoDescription") ?? "").trim();
   const excerpt = String(formData.get("excerpt") ?? "").trim();
   const body = String(formData.get("body") ?? "");
   const coverUrl = String(formData.get("coverUrl") ?? "").trim();
@@ -1088,6 +1174,18 @@ export async function saveResource(
   }
   if (slug.length > resourceSlugMax) {
     return { ok: false, message: "El enlace es demasiado largo." };
+  }
+  if (seoTitle.length > resourceSeoTitleMax) {
+    return {
+      ok: false,
+      message: `El título SEO admite como máximo ${resourceSeoTitleMax} caracteres.`,
+    };
+  }
+  if (seoDescription.length > resourceSeoDescriptionMax) {
+    return {
+      ok: false,
+      message: `La descripción SEO admite como máximo ${resourceSeoDescriptionMax} caracteres.`,
+    };
   }
   if (excerpt.length > resourceExcerptMax) {
     return {
@@ -1135,6 +1233,8 @@ export async function saveResource(
       id,
       title,
       slug,
+      seoTitle,
+      seoDescription,
       excerpt,
       body,
       coverUrl,
@@ -1144,7 +1244,14 @@ export async function saveResource(
       cover,
     });
     revalidateResources(saved.slug);
-    return { ok: true, id: saved.id, slug: saved.slug };
+    const stored = await readResourceBySlug(saved.slug, true);
+    return {
+      ok: true,
+      id: saved.id,
+      slug: saved.slug,
+      coverUrl: stored?.coverUrl ?? "",
+      hasCover: stored?.hasCover ?? Boolean(cover),
+    };
   } catch (error) {
     return { ok: false, message: resourcesStorageMessage(error) };
   }
@@ -1199,7 +1306,7 @@ export async function uploadResourceAsset(
 
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
-    const assetId = await saveResourceAsset({
+    const savedAsset = await saveResourceAsset({
       bytes,
       contentType,
       filename,
@@ -1208,7 +1315,8 @@ export async function uploadResourceAsset(
     return {
       ok: true,
       asset: {
-        assetId,
+        assetId: savedAsset.id,
+        url: savedAsset.url,
         filename,
         contentType,
         size: bytes.byteLength,
@@ -1415,11 +1523,63 @@ export async function saveSiteSettings(formData: FormData): Promise<PanelResult>
       ) as SiteMenuSettings)
     : currentSettings.menu;
 
+  const hasAnchorFields = homeSectionIds.some((id) =>
+    formData.has(`anchor-${id}`),
+  );
+  let sectionAnchors: HomeSectionAnchors = currentSettings.sectionAnchors;
+  if (hasAnchorFields) {
+    const nextAnchors = { ...currentSettings.sectionAnchors };
+    for (const id of homeSectionIds) {
+      const fallback = siteSettingsDefaults.sectionAnchors[id];
+      const rawAnchor = read(`anchor-${id}`, 80).replace(/^#+/, "").trim();
+      const normalized = normalizeSectionAnchor(rawAnchor);
+      if (rawAnchor && !normalized) {
+        return {
+          ok: false,
+          message: `El enlace de ${homeSectionNames[id]} solo admite letras, números y guiones.`,
+        };
+      }
+      nextAnchors[id] = normalized || fallback;
+    }
+    const values = homeSectionIds.map((id) => nextAnchors[id]);
+    if (new Set(values).size !== values.length) {
+      return {
+        ok: false,
+        message: "Cada sección necesita un enlace (ancla) distinto.",
+      };
+    }
+    sectionAnchors = nextAnchors;
+  }
+
+  const hasTaglineFields = formData.has("heroTagline");
+  const hasSeoFields = formData.has("homeSeoTitle");
+  const seo: SiteSeoSettings = hasSeoFields
+    ? {
+        homeTitle: read("homeSeoTitle", siteSeoTitleMax),
+        homeDescription: read("homeSeoDescription", siteSeoDescriptionMax),
+        booksTitle: read("booksSeoTitle", siteSeoTitleMax),
+        booksDescription: read("booksSeoDescription", siteSeoDescriptionMax),
+        resourcesTitle: read("resourcesSeoTitle", siteSeoTitleMax),
+        resourcesDescription: read(
+          "resourcesSeoDescription",
+          siteSeoDescriptionMax,
+        ),
+      }
+    : currentSettings.seo;
+
   const settings = normalizeSiteSettings({
     menuBarColor: read("menuBarColor", 80),
     whatsappPhone: hasWhatsappField
       ? whatsappDigits || currentSettings.whatsappPhone
       : currentSettings.whatsappPhone,
+    heroTagline: hasTaglineFields
+      ? read("heroTagline", siteHeroTaglineMax)
+      : currentSettings.heroTagline,
+    heroTaglineEn: hasTaglineFields
+      ? read("heroTaglineEn", siteHeroTaglineMax)
+      : currentSettings.heroTaglineEn,
+    seo,
+    sectionAnchors,
     menu,
     headerButtons,
     shop: currentSettings.shop,
@@ -1522,6 +1682,7 @@ export async function saveSiteSettings(formData: FormData): Promise<PanelResult>
     await saveSiteSettingsRecord(settings);
     revalidateHome();
     revalidatePath("/recursos");
+    revalidatePath("/libros", "layout");
     return { ok: true };
   } catch (error) {
     return { ok: false, message: settingsStorageMessage(error) };
@@ -1557,7 +1718,7 @@ export async function saveBookNotes(formData: FormData): Promise<PanelResult> {
       },
     });
     revalidateHome();
-    revalidatePath("/details-product", "layout");
+    revalidatePath("/libros", "layout");
     return { ok: true };
   } catch (error) {
     return { ok: false, message: settingsStorageMessage(error) };
@@ -1755,7 +1916,7 @@ export async function saveShopSettings(
     });
 
     await saveSiteSettingsRecord(settings);
-    revalidatePath("/details-product", "layout");
+    revalidatePath("/libros", "layout");
     revalidateHome();
     return { ok: true };
   } catch (error) {

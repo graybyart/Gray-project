@@ -33,7 +33,11 @@ function NewsCard({
   item: Item;
   index: number;
   total: number;
-  onSaved: (id: number, hasImage: boolean) => void;
+  onSaved: (
+    id: number,
+    hasImage: boolean,
+    imageUrl: string,
+  ) => void;
   onRemoved: () => Promise<void>;
   onMove: (direction: "up" | "down") => Promise<void>;
 }) {
@@ -69,14 +73,17 @@ function NewsCard({
       const fileField = formData.get("file");
       const uploaded = fileField instanceof File && fileField.size > 0;
       const url = normalizeNewsImageUrl(String(formData.get("imageUrl") ?? ""));
-      setHasImage(uploaded);
+      const savedUrl = result.imageUrl ?? "";
+      const nextHasImage = !uploaded && !url && !savedUrl && hasImage;
+      const nextUrl = url || savedUrl;
+      setHasImage(nextHasImage);
       if (uploaded) {
-        setImageUrl("");
+        setImageUrl(savedUrl);
         if (fileInputRef.current) fileInputRef.current.value = "";
       }
       setVersion(String(Date.now()));
       setPreview(null);
-      onSaved(result.id, uploaded || Boolean(url));
+      onSaved(result.id, nextHasImage, nextUrl);
       setNotice({ tone: "ok", text: "Banner guardado." });
     } else {
       setNotice({ tone: "error", text: result.message });
@@ -311,10 +318,15 @@ export function PanelNews({ initial }: { initial: NewsBannerRecord[] }) {
     setNotice(null);
   };
 
-  const handleSaved = (key: string, id: number, hasImage: boolean) => {
+  const handleSaved = (
+    key: string,
+    id: number,
+    hasImage: boolean,
+    imageUrl: string,
+  ) => {
     setItems((current) =>
       current.map((item) =>
-        item.key === key ? { ...item, id, hasImage } : item,
+        item.key === key ? { ...item, id, hasImage, imageUrl } : item,
       ),
     );
   };
@@ -397,7 +409,9 @@ export function PanelNews({ initial }: { initial: NewsBannerRecord[] }) {
               item={item}
               index={index}
               total={items.length}
-              onSaved={(id, hasImage) => handleSaved(item.key, id, hasImage)}
+              onSaved={(id, hasImage, imageUrl) =>
+                handleSaved(item.key, id, hasImage, imageUrl)
+              }
               onRemoved={() => handleRemove(item.key, item.id)}
               onMove={(direction) => handleMove(index, direction)}
             />

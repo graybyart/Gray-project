@@ -1,4 +1,7 @@
-import { readResourceAsset } from "@/lib/resources";
+import {
+  readResourceAsset,
+  readResourceAssetUrl,
+} from "@/lib/resources";
 
 /** Nombre seguro para Content-Disposition (incluye el parámetro utf-8). */
 function contentDisposition(filename: string, download: boolean): string {
@@ -21,6 +24,13 @@ export async function GET(
   }
 
   try {
+    const direct = await readResourceAssetUrl(numeric);
+    if (direct) {
+      return new Response(null, {
+        status: 307,
+        headers: { Location: direct },
+      });
+    }
     const file = await readResourceAsset(numeric);
     if (!file) return new Response("Sin archivo", { status: 404 });
 

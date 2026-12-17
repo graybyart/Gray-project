@@ -10,9 +10,14 @@ import {
   bookFeatureSize,
   bookMax,
   bookMediaUrlMax,
+  bookSeoDescriptionMax,
+  bookSeoTitleMax,
+  bookSlugFromTitle,
+  bookSlugMax,
   bookSlideRatio,
   bookSlideSize,
   bookTitleMax,
+  normalizeBookSlug,
   bookTopicMax,
   bookUrlMax,
   type BookEndConfig,
@@ -20,7 +25,9 @@ import {
   type BookMediaType,
   type BookRecord,
 } from "@/content/books";
+import { bookPath } from "@/lib/routes";
 import { deleteBook, moveBook, saveBook, saveBookNotes } from "./actions";
+import { SlugField } from "./slug-field";
 import type { BookNotes } from "@/content/site-settings";
 
 type Notice = { tone: "ok" | "error"; text: string } | null;
@@ -35,6 +42,8 @@ type SavedBookInfo = {
   topicsCount: number;
   priceArs: string;
   priceUsd: string;
+  seoTitle: string;
+  seoDescription: string;
   end: Omit<BookEndConfig, "image">;
 };
 
@@ -460,7 +469,10 @@ function BookCard({
   const [title, setTitle] = useState(item.title);
   const [detail, setDetail] = useState(item.detail);
   const [detailSubtitle, setDetailSubtitle] = useState(item.detailSubtitle);
+  const [seoTitle, setSeoTitle] = useState(item.seoTitle);
+  const [seoDescription, setSeoDescription] = useState(item.seoDescription);
   const [slug, setSlug] = useState(item.slug);
+  const [slugTouched, setSlugTouched] = useState(Boolean(item.slug));
   const [imageUrl, setImageUrl] = useState(item.imageUrl);
   const [hasImage, setHasImage] = useState(item.hasImage);
   const [version, setVersion] = useState(item.updatedAt);
@@ -649,9 +661,12 @@ function BookCard({
     try {
       formData.set("id", item.id ? String(item.id) : "");
       formData.set("title", title);
+      formData.set("slug", slug);
       formData.set("detail", detail);
       formData.set("detailTitle", "");
       formData.set("detailSubtitle", detailSubtitle);
+      formData.set("seoTitle", seoTitle);
+      formData.set("seoDescription", seoDescription);
       formData.set("imageUrl", imageUrl);
       formData.set("topics", JSON.stringify(
         topics.map((topic) => ({
@@ -705,25 +720,28 @@ function BookCard({
       const uploaded = Boolean(coverFile);
       const url = bookCoverUrl(imageUrl);
       const coverChanged = uploaded || Boolean(url);
-      /* Solo cambiamos la versión de la portada si realmente cambió. Antes
-         cualquier guardado de los slides forzaba a recargar la portada
-         completa, que es una imagen grande, y el panel quedaba bloqueado. */
       const nextVersion = coverChanged ? String(Date.now()) : version;
       const savedSlug = result.slug ?? slug;
-      /* Si la portada ya estaba guardada y no se eligió otra, se conserva. */
-      const withImage = coverChanged || hasImage;
-      const cover = uploaded
-        ? `/api/book/${result.id}?v=${nextVersion}`
-        : url || (withImage ? `/api/book/${result.id}?v=${nextVersion}` : "");
+      /* La portada nueva vive en Cloudinary: el servidor devuelve su URL directa. */
+      const withImage = result.hasImage ?? Boolean(coverFile);
+      const savedUrl = result.imageUrl ?? "";
+      const cover =
+        savedUrl ||
+        (withImage ? `/api/book/${result.id}?v=${nextVersion}` : "");
       setHasImage(withImage);
       if (uploaded) {
-        setImageUrl("");
+        setImageUrl(savedUrl);
         setCoverFile(null);
         if (fileInput.current) fileInput.current.value = "";
+      } else if (savedUrl && savedUrl !== imageUrl) {
+        setImageUrl(savedUrl);
       }
       setVersion(nextVersion);
       setPreview(null);
-      if (result.slug) setSlug(result.slug);
+      if (result.slug) {
+        setSlug(result.slug);
+        setSlugTouched(true);
+      }
       if (result.media) {
         setGallery(
           result.media.gallery
@@ -766,6 +784,8 @@ function BookCard({
         topicsCount: topics.length,
         priceArs: endPriceArs,
         priceUsd: endPriceUsd,
+        seoTitle: seoTitle.trim(),
+        seoDescription: seoDescription.trim(),
         end: {
           eyebrow: endEyebrow,
           title: endTitle,
@@ -885,13 +905,13 @@ function BookCard({
 
         <p className="pnl-books__url">
           Página de detalle:{" "}
-          {slug ? (
+          {normalizeBookSlug(slug) ? (
             <a
-              href={`/details-product/${slug}`}
+              href={bookPath(normalizeBookSlug(slug))}
               target="_blank"
               rel="noreferrer"
             >
-              /details-product/{slug}
+              {bookPath(normalizeBookSlug(slug))}
             </a>
           ) : (
             <span>se crea al guardar</span>
@@ -946,11 +966,27 @@ function BookCard({
               <input
                 name="title"
                 value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setTitle(value);
+                  if (!slugTouched) setSlug(bookSlugFromTitle(value));
+                }}
                 maxLength={bookTitleMax}
                 placeholder="Ej. Window Seat"
               />
             </label>
+
+            <SlugField
+              prefix="/libros/"
+              value={slug}
+              onChange={(value) => {
+                setSlugTouched(true);
+                setSlug(value);
+              }}
+              placeholder="window-seat"
+              maxLength={bookSlugMax}
+              hint="Dirección limpia de la ficha. Se genera desde el título si lo dejás vacío; solo letras, números y guiones."
+            />
 
             <label className="pnl-field">
               <span>Descripción</span>
@@ -964,6 +1000,35 @@ function BookCard({
                 className="pnl-books__textarea"
               />
             </label>
+
+            <label className="pnl-field">
+              <span>Título SEO</span>
+              <input
+                name="seoTitle"
+                value={seoTitle}
+                onChange={(event) => setSeoTitle(event.target.value)}
+                maxLength={bookSeoTitleMax}
+                placeholder="Ej. Window Seat — Guía de dibujo"
+              />
+            </label>
+
+            <label className="pnl-field">
+              <span>Descripción SEO</span>
+              <textarea
+                name="seoDescription"
+                value={seoDescription}
+                onChange={(event) => setSeoDescription(event.target.value)}
+                maxLength={bookSeoDescriptionMax}
+                rows={3}
+                placeholder="Cómo aparece esta ficha en Google"
+                className="pnl-books__textarea"
+              />
+            </label>
+            <p className="pnl-hint">
+              Si los dejás vacíos, se usan el título y la descripción del
+              libro. Recomendado: título hasta 60 caracteres y descripción
+              hasta 155.
+            </p>
 
             {preview ? (
               <p className="pnl-hint">
@@ -985,7 +1050,11 @@ function BookCard({
             )}
 
             <label className="pnl-file" htmlFor={fileId}>
-              <span>{hasImage || preview ? "Cambiar portada" : "Añadir portada"}</span>
+              <span>
+                {hasImage || validUrl || preview
+                  ? "Cambiar portada"
+                  : "Añadir portada"}
+              </span>
               <input
                 ref={fileInput}
                 id={fileId}
@@ -1605,6 +1674,8 @@ function createDraft(key: string): Item {
     detail: "",
     detailTitle: "",
     detailSubtitle: "",
+    seoTitle: "",
+    seoDescription: "",
     imageUrl: "",
     hasImage: false,
     code: "",
@@ -1642,12 +1713,16 @@ function summaryOf(
       title: item.title,
       slug: item.slug,
       hasImage: item.hasImage,
-      cover: item.hasImage
-        ? `/api/book/${item.id}?v=${encodeURIComponent(item.updatedAt)}`
-        : item.imageUrl,
+      cover:
+        item.imageUrl ||
+        (item.hasImage
+          ? `/api/book/${item.id}?v=${encodeURIComponent(item.updatedAt)}`
+          : ""),
       topicsCount: item.topics.length,
       priceArs: item.end.priceArs,
       priceUsd: item.end.priceUsd,
+      seoTitle: item.seoTitle,
+      seoDescription: item.seoDescription,
       end: item.end,
     }
   );
@@ -1834,7 +1909,16 @@ export function PanelBooks({ initial, notes }: { initial: BookRecord[]; notes: B
     setItems((current) =>
       current.map((item) =>
         item.key === key
-          ? { ...item, id, hasImage, slug, end: { ...item.end, ...info.end } }
+          ? {
+              ...item,
+              id,
+              hasImage,
+              imageUrl: info.hasImage ? "" : info.cover,
+              slug,
+              seoTitle: info.seoTitle,
+              seoDescription: info.seoDescription,
+              end: { ...item.end, ...info.end },
+            }
           : item,
       ),
     );
@@ -1856,6 +1940,9 @@ export function PanelBooks({ initial, notes }: { initial: BookRecord[]; notes: B
       slug,
       title: info.title,
       hasImage,
+      imageUrl: info.hasImage ? "" : info.cover,
+      seoTitle: info.seoTitle,
+      seoDescription: info.seoDescription,
       end: { ...draft.end, ...info.end },
     };
     setItems((current) => [...current, item]);
@@ -1980,7 +2067,7 @@ export function PanelBooks({ initial, notes }: { initial: BookRecord[]; notes: B
                 </span>
                 {info.slug ? (
                   <span className="pnl-books__summary-slug">
-                    /details-product/{info.slug}
+                    {bookPath(info.slug)}
                   </span>
                 ) : null}
                 <span className="pnl-books__summary-meta">

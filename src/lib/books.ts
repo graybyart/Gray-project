@@ -14,7 +14,11 @@ import {
   bookImageExtension,
   bookMax,
   bookMediaUrlMax,
+  bookSeoDescriptionMax,
+  bookSeoTitleMax,
   bookSlugFromTitle,
+  bookSlugMax,
+  normalizeBookSlug,
   bookTitleMax,
   bookTopicDefaults,
   bookTopicMax,
@@ -31,6 +35,12 @@ import {
 } from "@/content/books";
 import { unstable_cache } from "next/cache";
 import { createSupabaseAdmin } from "@/lib/supabase/client";
+import {
+  deleteMediaByUrl,
+  isStoredMediaUrl,
+  uploadMedia,
+} from "@/lib/media-storage";
+import { uniqueSlug } from "@/lib/slug";
 
 export {
   bookCoverUrl,
@@ -40,7 +50,11 @@ export {
   bookImageExtension,
   bookMax,
   bookMediaUrlMax,
+  bookSeoDescriptionMax,
+  bookSeoTitleMax,
   bookSlugFromTitle,
+  bookSlugMax,
+  normalizeBookSlug,
   bookTitleMax,
   bookTopicDefaults,
   bookTopicMax,
@@ -68,10 +82,13 @@ const contentTypes: Record<string, string> = {
 type BookRow = {
   id: number;
   slug: string | null;
+  previous_slugs?: unknown;
   title: string;
   detail: string;
   detail_title: string | null;
   detail_subtitle: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
   image_url: string | null;
   content_type: string | null;
   code: string | null;
@@ -114,10 +131,13 @@ export type BookMediaSaveInput = {
 
 export type BookSaveInput = {
   id: number | null;
+  slug: string;
   title: string;
   detail: string;
   detailTitle: string;
   detailSubtitle: string;
+  seoTitle: string;
+  seoDescription: string;
   imageUrl: string;
   topics: BookTopic[];
   gallery: BookMediaSaveInput[];
@@ -160,6 +180,20 @@ function toMedia(row: MediaRow): BookMediaItem {
   };
 }
 
+function parsePreviousSlugs(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const slugs: string[] = [];
+  for (const item of value) {
+    const slug = normalizeBookSlug(item);
+    if (!slug || seen.has(slug)) continue;
+    seen.add(slug);
+    slugs.push(slug);
+    if (slugs.length >= 20) break;
+  }
+  return slugs;
+}
+
 function toRecord(
   row: BookRow,
   media: readonly MediaRow[],
@@ -188,10 +222,13 @@ function toRecord(
   return {
     id: Number(row.id),
     slug: String(row.slug ?? ""),
+    previousSlugs: parsePreviousSlugs(row.previous_slugs),
     title: String(row.title ?? ""),
     detail: String(row.detail ?? ""),
     detailTitle: String(row.detail_title ?? ""),
     detailSubtitle: String(row.detail_subtitle ?? ""),
+    seoTitle: String(row.seo_title ?? ""),
+    seoDescription: String(row.seo_description ?? ""),
     imageUrl: String(row.image_url ?? ""),
     hasImage: Boolean(row.content_type),
     code: String(row.code ?? ""),
@@ -229,24 +266,41 @@ async function fetchBooks(): Promise<BookRecord[]> {
   if (!process.env.SUPABASE_SECRET_KEY) return [];
   const supabase = createSupabaseAdmin();
   const fullSelect =
+    "id, slug, title, detail, detail_title, detail_subtitle, seo_title, seo_description, image_url, content_type, code, note, price, discount, vertical, topics, end_eyebrow, end_title, end_description, end_topics, end_price_ars, end_price_usd, end_buy_url_ars, end_buy_url_usd, end_checkout_url, updated_at";
+  const fullSelectWithPrev = `${fullSelect}, previous_slugs`;
+  const legacySelect =
     "id, slug, title, detail, detail_title, detail_subtitle, image_url, content_type, code, note, price, discount, vertical, topics, end_eyebrow, end_title, end_description, end_topics, end_price_ars, end_price_usd, end_buy_url_ars, end_buy_url_usd, end_checkout_url, updated_at";
+  const baseSelect =
+    "id, slug, title, detail, detail_title, detail_subtitle, image_url, content_type, code, note, price, discount, vertical, topics, end_checkout_url, updated_at";
+
+  /* Antes de aplicar las migraciones (slug anterior, SEO o slide 3), la tabla
+     no tiene esas columnas: se sigue leyendo el resto para que la web no se
+     rompa. */
   let response = await supabase
     .from(BOOKS)
-    .select(fullSelect)
+    .select(fullSelectWithPrev)
     .order("position", { ascending: true })
     .order("id", { ascending: true });
-
-  /* Antes de aplicar la migración del slide 3, la tabla no tiene esas
-     columnas: se sigue leyendo el resto para que la web no se rompa. */
   if (response.error) {
-    const fallback = await supabase
+    response = (await supabase
       .from(BOOKS)
-      .select(
-        "id, slug, title, detail, detail_title, detail_subtitle, image_url, content_type, code, note, price, discount, vertical, topics, end_checkout_url, updated_at",
-      )
+      .select(fullSelect)
       .order("position", { ascending: true })
-      .order("id", { ascending: true });
-    response = fallback as unknown as typeof response;
+      .order("id", { ascending: true })) as unknown as typeof response;
+  }
+  if (response.error) {
+    response = (await supabase
+      .from(BOOKS)
+      .select(legacySelect)
+      .order("position", { ascending: true })
+      .order("id", { ascending: true })) as unknown as typeof response;
+  }
+  if (response.error) {
+    response = (await supabase
+      .from(BOOKS)
+      .select(baseSelect)
+      .order("position", { ascending: true })
+      .order("id", { ascending: true })) as unknown as typeof response;
   }
 
   const { data, error } = response;
@@ -320,9 +374,28 @@ export async function readBooks(): Promise<BookRecord[]> {
 export async function readBookBySlug(
   slug: string,
 ): Promise<BookRecord | null> {
-  if (!slug) return null;
+  const key = normalizeBookSlug(slug);
+  if (!key) return null;
   const books = await readBooks();
-  return books.find((book) => book.slug === slug) ?? null;
+  return (
+    books.find((book) => normalizeBookSlug(book.slug) === key) ?? null
+  );
+}
+
+/**
+ * Si el enlace pedido era un slug anterior de un libro, devuelve el slug
+ * actual para redirigir la visita a la ficha vigente.
+ */
+export async function readBookSlugTarget(
+  slug: string,
+): Promise<string | null> {
+  const key = normalizeBookSlug(slug);
+  if (!key) return null;
+  const books = await readBooks();
+  const book = books.find((item) =>
+    (item.previousSlugs ?? []).includes(key),
+  );
+  return book?.slug ?? null;
 }
 
 /**
@@ -332,6 +405,12 @@ export async function readBookBySlug(
 export const readBookBySlugPublic = unstable_cache(
   async (slug: string) => readBookBySlug(slug),
   ["book-by-slug"],
+  { revalidate: 120, tags: ["books"] },
+);
+
+export const readBookSlugTargetPublic = unstable_cache(
+  async (slug: string) => readBookSlugTarget(slug),
+  ["book-slug-target"],
   { revalidate: 120, tags: ["books"] },
 );
 
@@ -347,6 +426,34 @@ export async function booksReady(): Promise<boolean> {
     supabase.from(MEDIA).select("id").limit(1),
   ]);
   return !books.error && !media.error;
+}
+
+/** URL directa de la portada si ya está en Cloudinary (o es una URL manual). */
+export async function readBookImageUrl(id: number): Promise<string | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  if (!process.env.SUPABASE_SECRET_KEY) return null;
+  const supabase = createSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(BOOKS)
+    .select("image_url")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return bookCoverUrl(String(data.image_url ?? "")) || null;
+}
+
+/** URL directa de un medio de libro si ya está en Cloudinary (o es una URL manual). */
+export async function readBookMediaUrl(id: number): Promise<string | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  if (!process.env.SUPABASE_SECRET_KEY) return null;
+  const supabase = createSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(MEDIA)
+    .select("url")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return bookCoverUrl(String(data.url ?? "")) || null;
 }
 
 export async function readBookImage(
@@ -399,13 +506,13 @@ async function compactPositions(): Promise<void> {
   );
 }
 
-function mediaPatch(
+async function mediaPatch(
   bookId: number,
   slot: string,
   position: number,
   item: BookMediaSaveInput,
   topicIndex = 0,
-) {
+): Promise<Record<string, unknown>> {
   const patch: Record<string, unknown> = {
     book_id: bookId,
     slot,
@@ -416,10 +523,16 @@ function mediaPatch(
   };
   if (slot === "topic") patch.topic_index = topicIndex;
   if (item.file) {
-    patch.content_type =
-      contentTypes[item.file.extension] ?? "application/octet-stream";
-    patch.bytes = `\\x${item.file.bytes.toString("hex")}`;
-    patch.url = "";
+    const uploaded = await uploadMedia({
+      bytes: item.file.bytes,
+      contentType:
+        contentTypes[item.file.extension] ?? "application/octet-stream",
+      extension: item.file.extension,
+      folder: `libros/${bookId}/${slot}`,
+    });
+    patch.content_type = null;
+    patch.bytes = null;
+    patch.url = uploaded.url;
   } else if (item.url) {
     patch.content_type = null;
     patch.bytes = null;
@@ -436,28 +549,59 @@ async function saveMedia(
   const supabase = createSupabaseAdmin();
   const query = supabase
     .from(MEDIA)
-    .select("id")
+    .select("id, url, content_type")
     .eq("book_id", bookId)
     .eq("slot", slot);
   if (slot === "topic") query.eq("topic_index", topicIndex);
   const { data } = await query;
-  const existing = ((data as { id: number }[] | null) ?? []).map((row) =>
-    Number(row.id),
-  );
+  const existingRows = ((data as { id: number; url: string | null; content_type: string | null }[] | null) ?? []);
+  const existing = existingRows.map((row) => Number(row.id));
+  const previousUrlById = new Map<number, string>();
+  for (const row of existingRows) {
+    if (row.content_type === null && row.url) {
+      previousUrlById.set(Number(row.id), String(row.url));
+    }
+  }
   const keep = items
     .map((item) => item.id)
     .filter((id): id is number => typeof id === "number" && id > 0);
   const remove = existing.filter((id) => !keep.includes(id));
   if (remove.length > 0) {
     await supabase.from(MEDIA).delete().in("id", remove);
+    for (const id of remove) {
+      const oldUrl = previousUrlById.get(id);
+      if (oldUrl && isStoredMediaUrl(oldUrl)) await deleteMediaByUrl(oldUrl);
+    }
   }
 
   await Promise.all(
-    items.map((item, index) => {
-      const patch = mediaPatch(bookId, slot, index, item, topicIndex);
-      return item.id
-        ? supabase.from(MEDIA).update(patch).eq("id", item.id)
-        : supabase.from(MEDIA).insert(patch);
+    items.map(async (item, index) => {
+      const patch = await mediaPatch(bookId, slot, index, item, topicIndex);
+      if (item.id) {
+        const { error } = await supabase
+          .from(MEDIA)
+          .update(patch)
+          .eq("id", item.id);
+        if (error) {
+          if (item.file) await deleteMediaByUrl(String(patch.url ?? ""));
+          throw new Error(error.message);
+        }
+        const previousUrl = previousUrlById.get(item.id);
+        if (
+          item.file &&
+          previousUrl &&
+          previousUrl !== patch.url &&
+          isStoredMediaUrl(previousUrl)
+        ) {
+          await deleteMediaByUrl(previousUrl);
+        }
+      } else {
+        const { error } = await supabase.from(MEDIA).insert(patch);
+        if (error) {
+          if (item.file) await deleteMediaByUrl(String(patch.url ?? ""));
+          throw new Error(error.message);
+        }
+      }
     }),
   );
 }
@@ -465,7 +609,7 @@ async function saveMedia(
 /** Crea o actualiza un libro. Devuelve el id y el slug público. */
 export async function saveBook(
   input: BookSaveInput,
-): Promise<{ id: number; slug: string }> {
+): Promise<{ id: number; slug: string; previousSlug?: string }> {
   if (!process.env.SUPABASE_SECRET_KEY) {
     throw new Error("Falta SUPABASE_SECRET_KEY.");
   }
@@ -482,6 +626,14 @@ export async function saveBook(
   const detailSubtitle = String(input.detailSubtitle ?? "")
     .trim()
     .slice(0, 400);
+  const seoTitle = String(input.seoTitle ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  const seoDescription = String(input.seoDescription ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 320);
   const imageUrl = bookCoverUrl(input.imageUrl);
   const topics = parseBookTopics(input.topics);
   const image = input.image ?? null;
@@ -502,6 +654,8 @@ export async function saveBook(
     detail,
     detail_title: detailTitle,
     detail_subtitle: detailSubtitle,
+    seo_title: seoTitle,
+    seo_description: seoDescription,
     image_url: imageUrl,
     topics,
     end_eyebrow: String(input.endEyebrow ?? "").trim().slice(0, 90),
@@ -518,48 +672,159 @@ export async function saveBook(
     updated_at: new Date().toISOString(),
   };
 
+  let uploadedCoverUrl: string | null = null;
   if (image) {
-    patch.content_type = contentTypes[image.extension] ?? "image/webp";
-    patch.image = `\\x${image.bytes.toString("hex")}`;
-    patch.image_url = "";
+    const uploaded = await uploadMedia({
+      bytes: image.bytes,
+      contentType: contentTypes[image.extension] ?? "image/webp",
+      extension: image.extension,
+      folder: "libros/portadas",
+    });
+    uploadedCoverUrl = uploaded.url;
+    patch.content_type = null;
+    patch.image = null;
+    patch.image_url = uploaded.url;
   } else if (imageUrl) {
     patch.content_type = null;
     patch.image = null;
   }
 
+  let previousCoverUrl: string | null = null;
+  if (input.id) {
+    const { data: current } = await supabase
+      .from(BOOKS)
+      .select("image_url, content_type")
+      .eq("id", input.id)
+      .maybeSingle();
+    if (current && current.content_type === null && current.image_url) {
+      previousCoverUrl = String(current.image_url);
+    }
+  }
+
   let bookId: number;
   let slug: string;
+  let previousSlug: string | undefined;
+  const requestedSlug = normalizeBookSlug(input.slug);
+
+  const stripUnsupportedColumns = (
+    value: Record<string, unknown>,
+    message: string,
+  ) => {
+    const legacy = { ...value };
+    if (/seo_title|seo_description/i.test(message)) {
+      delete legacy.seo_title;
+      delete legacy.seo_description;
+    }
+    if (/previous_slugs/i.test(message)) delete legacy.previous_slugs;
+    return legacy;
+  };
+  const canRetry = (message: string) =>
+    /seo_title|seo_description|previous_slugs/i.test(message);
+  const duplicateMessage = (message: string) =>
+    /duplicate|unique/i.test(message)
+      ? "Ese enlace (slug) ya está en uso."
+      : message;
+
+  const existing = await fetchBooks();
+  const takenByOthers = (bookId: number | null) =>
+    existing
+      .filter((book) => book.id !== bookId)
+      .flatMap((book) => [book.slug, ...(book.previousSlugs ?? [])])
+      .map((item) => normalizeBookSlug(item))
+      .filter(Boolean);
 
   if (input.id) {
     bookId = input.id;
-    const { data, error } = await supabase
+    const current = existing.find((book) => book.id === bookId);
+    const currentSlug =
+      normalizeBookSlug(current?.slug) || bookSlugFromTitle(title);
+    const nextSlug = requestedSlug || currentSlug;
+    if (takenByOthers(bookId).includes(nextSlug)) {
+      throw new Error("Ese enlace (slug) ya está en uso.");
+    }
+
+    const changed = nextSlug !== currentSlug;
+    const previous = [
+      ...(changed && currentSlug ? [currentSlug] : []),
+      ...(current?.previousSlugs ?? []),
+    ]
+      .map((item) => normalizeBookSlug(item))
+      .filter(
+        (item, index, list) =>
+          Boolean(item) && item !== nextSlug && list.indexOf(item) === index,
+      )
+      .slice(0, 20);
+    if (changed) previousSlug = currentSlug || undefined;
+
+    let payload: Record<string, unknown> = { ...patch, slug: nextSlug };
+    if (changed) payload.previous_slugs = previous;
+
+    let response = await supabase
       .from(BOOKS)
-      .update(patch)
+      .update(payload)
       .eq("id", bookId)
       .select("slug")
       .single();
-    if (error) throw new Error(error.message);
-    slug = String(data.slug ?? "");
+    for (let attempt = 0; response.error && attempt < 2; attempt += 1) {
+      if (!canRetry(response.error.message)) break;
+      payload = stripUnsupportedColumns(payload, response.error.message);
+      response = await supabase
+        .from(BOOKS)
+        .update(payload)
+        .eq("id", bookId)
+        .select("slug")
+        .single();
+    }
+    if (response.error) {
+      if (uploadedCoverUrl) await deleteMediaByUrl(uploadedCoverUrl);
+      throw new Error(duplicateMessage(response.error.message));
+    }
+    slug = String(response.data.slug ?? nextSlug);
   } else {
-    const existing = await fetchBooks();
     if (existing.length >= bookMax) {
+      if (uploadedCoverUrl) await deleteMediaByUrl(uploadedCoverUrl);
       throw new Error(`Máximo ${bookMax} libros.`);
     }
-    const base = bookSlugFromTitle(title);
-    let candidate = base;
-    let suffix = 2;
-    while (existing.some((book) => book.slug === candidate)) {
-      candidate = `${base}-${suffix}`;
-      suffix += 1;
+    const explicit = Boolean(requestedSlug);
+    const base = requestedSlug || bookSlugFromTitle(title);
+    const taken = takenByOthers(null);
+    if (explicit && taken.includes(base)) {
+      if (uploadedCoverUrl) await deleteMediaByUrl(uploadedCoverUrl);
+      throw new Error("Ese enlace (slug) ya está en uso.");
     }
-    const { data, error } = await supabase
+    const candidate = explicit ? base : uniqueSlug(base, taken, bookSlugMax);
+    const insertPayload: Record<string, unknown> = {
+      ...patch,
+      slug: candidate,
+      position: existing.length,
+    };
+    let response = await supabase
       .from(BOOKS)
-      .insert({ ...patch, slug: candidate, position: existing.length })
+      .insert(insertPayload)
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
-    bookId = Number(data.id);
+    if (response.error && canRetry(response.error.message)) {
+      response = await supabase
+        .from(BOOKS)
+        .insert(stripUnsupportedColumns(insertPayload, response.error.message))
+        .select("id")
+        .single();
+    }
+    if (response.error) {
+      if (uploadedCoverUrl) await deleteMediaByUrl(uploadedCoverUrl);
+      throw new Error(duplicateMessage(response.error.message));
+    }
+    bookId = Number(response.data.id);
     slug = candidate;
+  }
+
+  if (
+    uploadedCoverUrl &&
+    previousCoverUrl &&
+    previousCoverUrl !== uploadedCoverUrl &&
+    isStoredMediaUrl(previousCoverUrl)
+  ) {
+    await deleteMediaByUrl(previousCoverUrl);
   }
 
   await saveMedia(bookId, "gallery", input.gallery.slice(0, 8));
@@ -591,14 +856,24 @@ export async function saveBook(
     .eq("slot", "topic")
     .gte("topic_index", topics.length);
 
-  return { id: bookId, slug };
+  return { id: bookId, slug, previousSlug };
 }
 
 export async function deleteBook(id: number): Promise<void> {
   const supabase = createSupabaseAdmin();
+  const [media, book] = await Promise.all([
+    supabase.from(MEDIA).select("url, content_type").eq("book_id", id),
+    supabase.from(BOOKS).select("image_url, content_type").eq("id", id).maybeSingle(),
+  ]);
   await supabase.from(MEDIA).delete().eq("book_id", id);
   const { error } = await supabase.from(BOOKS).delete().eq("id", id);
   if (error) throw new Error(error.message);
+  for (const row of (media.data as { url: string | null; content_type: string | null }[] | null) ?? []) {
+    if (row.content_type === null && row.url) await deleteMediaByUrl(String(row.url));
+  }
+  if (book.data && book.data.content_type === null && book.data.image_url) {
+    await deleteMediaByUrl(String(book.data.image_url));
+  }
   await compactPositions();
 }
 

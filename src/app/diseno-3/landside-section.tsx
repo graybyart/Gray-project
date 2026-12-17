@@ -4,8 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { pick, useLang, type Lang } from "@/lib/i18n";
+import { bookPath } from "@/lib/routes";
 import { bookPages, type BookPublic } from "@/content/books";
 import { fitLetterTitle, LetterTitle } from "./letter-title";
+import { cloudinaryImageUrl, cloudinarySrcSet } from "@/lib/cloudinary-image";
 import "./landside-section.css";
 
 type BookTopic = {
@@ -19,12 +21,7 @@ type Look = {
   id: number;
   slug: string;
   name: string;
-  code: string;
-  note: string;
-  price: number;
   img: string;
-  vertical: boolean;
-  discount?: number | null;
   /** Texto largo de la ficha. */
   detail: string;
   topics: BookTopic[];
@@ -75,15 +72,15 @@ const BOOK_COPY = {
 type BookCopy = (typeof BOOK_COPY)[keyof typeof BOOK_COPY];
 
 const DEFAULT_LOOKS: Look[] = [
-  { id: 1, slug: "window-seat", name: "Window Seat", code: "LS 201", note: "Gate 04. Boarding soon.", price: 985, img: IMG(1), vertical: false, detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
-  { id: 2, slug: "carry-on", name: "Carry-On", code: "LS 203", note: "One bag. No plans.", price: 680, img: IMG(3), vertical: false, discount: 30, detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
-  { id: 3, slug: "red-eye", name: "Red-Eye", code: "LS 207", note: "Landed 05:40. Still dreaming.", price: 365, img: IMG(2), vertical: true, detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
-  { id: 4, slug: "duty-free", name: "Duty Free", code: "LS 211", note: "Last call at the gate.", price: 850, img: IMG(4), vertical: true, discount: 20, detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
-  { id: 5, slug: "layover", name: "Layover", code: "LS 214", note: "Three hours. Still waiting.", price: 395, img: IMG(5), vertical: true, detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
-  { id: 6, slug: "arrivals-hall", name: "Arrivals Hall", code: "LS 218", note: "Someone is waiting.", price: 590, img: IMG(6), vertical: true, discount: 15, detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
-  { id: 7, slug: "final-call", name: "Final Call", code: "LS 222", note: "Doors closing now.", price: 500, img: IMG(7), vertical: false, detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
-  { id: 8, slug: "lost-luggage", name: "Lost Luggage", code: "LS 226", note: "Left behind on belt 04.", price: 335, img: IMG(1), vertical: false, detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
-  { id: 9, slug: "home-time", name: "Home Time", code: "LS 230", note: "Welcome home. Mind the gap.", price: 520, img: IMG(2), vertical: true, discount: 10, detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
+  { id: 1, slug: "window-seat", name: "Window Seat", img: IMG(1), detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
+  { id: 2, slug: "carry-on", name: "Carry-On", img: IMG(3), detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
+  { id: 3, slug: "red-eye", name: "Red-Eye", img: IMG(2), detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
+  { id: 4, slug: "duty-free", name: "Duty Free", img: IMG(4), detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
+  { id: 5, slug: "layover", name: "Layover", img: IMG(5), detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
+  { id: 6, slug: "arrivals-hall", name: "Arrivals Hall", img: IMG(6), detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
+  { id: 7, slug: "final-call", name: "Final Call", img: IMG(7), detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
+  { id: 8, slug: "lost-luggage", name: "Lost Luggage", img: IMG(1), detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
+  { id: 9, slug: "home-time", name: "Home Time", img: IMG(2), detail: BOOK_COPY.es.body, topics: DEFAULT_TOPICS },
 ];
 
 /** Contenido de la boleta: se usa en el escritorio y en el modal móvil. */
@@ -126,7 +123,7 @@ function BookDetails({
       <div className="wb3-ls__book-actions">
         <a
           className="wb3-ls__book-btn wb3-ls__book-btn--solid"
-          href={`/details-product/${book.slug}`}
+          href={bookPath(book.slug)}
         >
           {copy.details} <span aria-hidden>→</span>
         </a>
@@ -142,12 +139,7 @@ function lookFromBook(book: BookPublic): Look {
     id: book.id,
     slug: book.slug,
     name: book.title,
-    code: book.code,
-    note: book.note,
-    price: book.price,
-    img: book.imageUrl,
-    vertical: book.vertical,
-    discount: book.discount,
+    img: cloudinaryImageUrl(book.imageUrl, 760),
     detail: book.detail,
     topics: book.topics,
   };
@@ -157,9 +149,12 @@ function lookFromBook(book: BookPublic): Look {
 export function LandsideSection({
   initialBooks = [],
   introTitle: customIntroTitle,
+  anchor = "libros",
 }: {
   initialBooks?: BookPublic[];
   introTitle?: string;
+  /** Ancla editable de la sección (Panel → Configuraciones). */
+  anchor?: string;
 }) {
   const { lang } = useLang();
   const router = useRouter();
@@ -313,7 +308,7 @@ export function LandsideSection({
   return (
     <section
       ref={sectionRef}
-      id="libros"
+      id={anchor}
       className="wb3-ls"
       aria-label={pick(lang, "Landside — look editorial", "Landside — editorial look")}
     >
@@ -431,12 +426,15 @@ export function LandsideSection({
                       setTagOpen(true);
                     }}
                   >
-                    <img src={item.img} alt={item.name} draggable={false} loading="lazy" decoding="async" />
-                    {item.discount ? (
-                      <span className="wb3-ls__discount">
-                        −{item.discount}%
-                      </span>
-                    ) : null}
+                    <img
+                      src={item.img}
+                      srcSet={cloudinarySrcSet(item.img, [320, 480, 760, 1000])}
+                      sizes="(max-width: 900px) 48vw, 380px"
+                      alt={item.name}
+                      draggable={false}
+                      loading="lazy"
+                      decoding="async"
+                    />
                   </button>
                 );
               })}
@@ -493,19 +491,17 @@ export function LandsideSection({
                   type="button"
                   className="wb3-ls__grid-item"
                   data-active={index === active}
-                  onClick={() =>
-                    router.push(
-                      `/details-product/${encodeURIComponent(item.slug)}`,
-                    )
-                  }
+                  onClick={() => router.push(bookPath(item.slug))}
                 >
                     <span className="wb3-ls__grid-media">
-                      <img src={item.img} alt={item.name} loading="lazy" decoding="async" />
-                      {item.discount ? (
-                        <span className="wb3-ls__discount">
-                          −{item.discount}%
-                        </span>
-                      ) : null}
+                      <img
+                        src={item.img}
+                        srcSet={cloudinarySrcSet(item.img, [320, 480, 760, 1000])}
+                        sizes="(max-width: 900px) 48vw, 25vw"
+                        alt={item.name}
+                        loading="lazy"
+                        decoding="async"
+                      />
                       <span className="wb3-ls__grid-shade" aria-hidden="true" />
                       <span className="wb3-ls__grid-info">
                         <span className="wb3-ls__grid-title">{item.name}</span>
@@ -519,14 +515,6 @@ export function LandsideSection({
                             {pick(lang, "hojas", "pages")}
                           </span>
                         </span>
-                        {item.note ? (
-                          <span className="wb3-ls__grid-note">{item.note}</span>
-                        ) : null}
-                        {item.price > 0 ? (
-                          <span className="wb3-ls__grid-price">
-                            €{item.price}
-                          </span>
-                        ) : null}
                       </span>
                     </span>
                   </button>

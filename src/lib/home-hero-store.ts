@@ -1,9 +1,10 @@
 /**
  * Medios del hero de la home (Diseño 3).
  *
- * Las imágenes y el vídeo viven en Supabase (`public.home_hero`). Si un slot
- * no tiene archivo, la ruta de API redirige al asset estático de `public/`,
- * así el sitio nunca queda vacío.
+ * Los archivos subidos viven en Cloudinary y su URL pública se guarda en
+ * `public.home_hero.media_url`. Las filas antiguas con bytea se sirven por la
+ * ruta de compatibilidad. Si un slot no tiene archivo, se usa el asset de
+ * `public/`, así el sitio nunca queda vacío.
  *
  * La configuración de YouTube vive en `public.home_hero_config`.
  */
@@ -18,6 +19,12 @@ import {
   type HomeHeroMediaSlot,
 } from "@/content/home-hero";
 import { createSupabaseAdmin } from "@/lib/supabase/client";
+import {
+  deleteMediaByUrl,
+  isMissingMediaUrlColumn,
+  isStoredMediaUrl,
+  uploadMedia,
+} from "@/lib/media-storage";
 
 export {
   homeHeroExtension,
@@ -111,29 +118,71 @@ export async function readHomeHeroMedia(
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  const value = data
-    ? {
-        bytes: decodeBytea(data.image),
-        contentType: String(data.content_type ?? "application/octet-stream"),
-      }
-    : null;
+  const rawImage = data?.image;
+  const value =
+    data && rawImage
+      ? {
+          bytes: decodeBytea(rawImage),
+          contentType: String(
+            data.content_type ?? "application/octet-stream",
+          ),
+        }
+      : null;
   mediaCache.set(slot, cacheSet(value, revision));
   return value;
+}
+
+/**
+ * Origen público de un medio del hero:
+ * - URL directa de Cloudinary si ya está migrado/subido;
+ * - ruta /api de compatibilidad si quedó guardado como binario en Supabase;
+ * - null si el slot no tiene archivo.
+ */
+export async function readHomeHeroSource(
+  slot: HomeHeroMediaSlot,
+): Promise<string | null> {
+  if (!process.env.SUPABASE_SECRET_KEY) return null;
+  const supabase = createSupabaseAdmin();
+  const response = await supabase
+    .from(MEDIA_TABLE)
+    .select("media_url, content_type")
+    .eq("slot", slot)
+    .maybeSingle();
+  let row = response.data as {
+    media_url?: string | null;
+    content_type?: string | null;
+  } | null;
+  if (response.error && isMissingMediaUrlColumn(response.error)) {
+    const legacy = await supabase
+      .from(MEDIA_TABLE)
+      .select("content_type")
+      .eq("slot", slot)
+      .maybeSingle();
+    row = legacy.data as { content_type?: string | null } | null;
+  } else if (response.error || !row) {
+    return null;
+  }
+  if (!row) return null;
+  const url = String(row.media_url ?? "").trim();
+  if (/^https?:\/\//i.test(url)) return url;
+  if (row.content_type) return `/api/home-hero/${slot}`;
+  return null;
+}
+
+/** URL directa de Cloudinary del slot, si existe (para redirecciones de /api). */
+export async function readHomeHeroMediaUrl(
+  slot: HomeHeroMediaSlot,
+): Promise<string | null> {
+  const source = await readHomeHeroSource(slot);
+  return source && source.startsWith("http") ? source : null;
 }
 
 export async function homeHeroMediaExists(
   slot: HomeHeroMediaSlot,
 ): Promise<boolean> {
   if (!process.env.SUPABASE_SECRET_KEY) return false;
-
-  const supabase = createSupabaseAdmin();
-  const { data, error } = await supabase
-    .from(MEDIA_TABLE)
-    .select("slot")
-    .eq("slot", slot)
-    .maybeSingle();
-
-  return !error && Boolean(data);
+  const source = await readHomeHeroSource(slot);
+  return Boolean(source);
 }
 
 export async function saveHomeHeroMedia(
@@ -143,13 +192,52 @@ export async function saveHomeHeroMedia(
 ): Promise<void> {
   const contentType = contentTypes[extension] ?? "application/octet-stream";
   const supabase = createSupabaseAdmin();
+
+  const { data: previous } = await supabase
+    .from(MEDIA_TABLE)
+    .select("media_url")
+    .eq("slot", slot)
+    .maybeSingle();
+  const previousUrl = previous?.media_url ? String(previous.media_url) : null;
+
+  const uploaded = await uploadMedia({
+    bytes,
+    contentType,
+    extension,
+    folder: `hero/${slot}`,
+  });
+
   const { error } = await supabase.from(MEDIA_TABLE).upsert({
     slot,
     content_type: contentType,
-    image: `\\x${bytes.toString("hex")}`,
+    image: null,
+    media_url: uploaded.url,
     updated_at: new Date().toISOString(),
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (isMissingMediaUrlColumn(error)) {
+      /* Antes de ejecutar supabase/media_storage.sql: se guarda como antes. */
+      await deleteMediaByUrl(uploaded.url);
+      const legacy = await supabase.from(MEDIA_TABLE).upsert({
+        slot,
+        content_type: contentType,
+        image: `\\x${bytes.toString("hex")}`,
+        updated_at: new Date().toISOString(),
+      });
+      if (legacy.error) throw new Error(legacy.error.message);
+      clearHomeHeroCache();
+      return;
+    }
+    await deleteMediaByUrl(uploaded.url);
+    throw new Error(error.message);
+  }
+  if (
+    previousUrl &&
+    previousUrl !== uploaded.url &&
+    isStoredMediaUrl(previousUrl)
+  ) {
+    await deleteMediaByUrl(previousUrl);
+  }
   clearHomeHeroCache();
 }
 
@@ -157,8 +245,14 @@ export async function deleteHomeHeroMedia(
   slot: HomeHeroMediaSlot,
 ): Promise<void> {
   const supabase = createSupabaseAdmin();
+  const { data: previous } = await supabase
+    .from(MEDIA_TABLE)
+    .select("media_url")
+    .eq("slot", slot)
+    .maybeSingle();
   const { error } = await supabase.from(MEDIA_TABLE).delete().eq("slot", slot);
   if (error) throw new Error(error.message);
+  if (previous?.media_url) await deleteMediaByUrl(String(previous.media_url));
   clearHomeHeroCache();
 }
 

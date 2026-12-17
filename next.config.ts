@@ -19,6 +19,17 @@ const nextConfig: NextConfig = {
     },
     proxyClientMaxBodySize: "34mb",
   },
+  async redirects() {
+    return [
+      /* Rutas viejas de plantilla: los libros viven en /libros/<slug>. */
+      { source: "/details-product", destination: "/libros", permanent: true },
+      {
+        source: "/details-product/:slug",
+        destination: "/libros/:slug",
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     return [
       /* Navegadores y clientes viejos piden /favicon.ico por defecto. */

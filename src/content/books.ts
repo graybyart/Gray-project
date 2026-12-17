@@ -1,6 +1,9 @@
 /** Tipos y utilidades de los libros de la sección LIBROS (Diseño 3). */
 
+import { normalizeSlug, slugFromTitle } from "@/lib/slug";
+
 export const bookMax = 24;
+export const bookSlugMax = 80;
 export const bookTitleMax = 90;
 export const bookDetailMax = 1200;
 export const bookUrlMax = 1000;
@@ -17,6 +20,8 @@ export const bookEndTopicMax = 120;
 export const bookEndTopicsMax = 40;
 export const bookEndPriceMax = 40;
 export const bookWhopPlanIdMax = 80;
+export const bookSeoTitleMax = 120;
+export const bookSeoDescriptionMax = 320;
 
 /** Las portadas del carrusel son verticales, 3:4. */
 export const bookCoverRatio = "3:4";
@@ -48,7 +53,7 @@ export type BookTopic = {
 export type BookMediaItem = {
   id: number;
   type: BookMediaType;
-  /** URL lista para mostrar (`/api/book-media/…` o la URL manual). */
+  /** URL lista para mostrar (Cloudinary directa, URL manual o `/api/book-media/…` antiguo). */
   src: string;
   /** URL escrita a mano ("" si el archivo se subió). */
   url: string;
@@ -87,10 +92,15 @@ export type BookEndConfig = {
 export type BookRecord = {
   id: number;
   slug: string;
+  /** Enlaces anteriores del libro: se redirigen a la ficha actual. */
+  previousSlugs?: string[];
   title: string;
   detail: string;
   detailTitle: string;
   detailSubtitle: string;
+  /** Título y descripción SEO de la ficha (vacío = usar los textos propios). */
+  seoTitle: string;
+  seoDescription: string;
   imageUrl: string;
   hasImage: boolean;
   code: string;
@@ -114,6 +124,8 @@ export type BookPublic = {
   detail: string;
   detailTitle: string;
   detailSubtitle: string;
+  seoTitle: string;
+  seoDescription: string;
   imageUrl: string;
   code: string;
   note: string;
@@ -217,15 +229,12 @@ export function resolveWhopPlanId(
     : plans.whopPlanIdUsd || plans.whopPlanIdArs;
 }
 
+export function normalizeBookSlug(value: unknown): string {
+  return normalizeSlug(value, bookSlugMax);
+}
+
 export function bookSlugFromTitle(value: string): string {
-  const slug = value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-  return slug || "libro";
+  return slugFromTitle(value, "libro", bookSlugMax);
 }
 
 export function bookCoverUrl(value: string): string {
@@ -295,8 +304,8 @@ export const bookDefaults = [
   {
     title: "Window Seat",
     code: "LS 201",
-    note: "Gate 04. Boarding soon.",
-    price: 985,
+    note: "",
+    price: 0,
     discount: null,
     vertical: false,
     imageUrl: "/media/diseno2/imagenes-diseno3/1.webp",
@@ -304,17 +313,17 @@ export const bookDefaults = [
   {
     title: "Carry-On",
     code: "LS 203",
-    note: "One bag. No plans.",
-    price: 680,
-    discount: 30,
+    note: "",
+    price: 0,
+    discount: null,
     vertical: false,
     imageUrl: "/media/diseno2/imagenes-diseno3/3.webp",
   },
   {
     title: "Red-Eye",
     code: "LS 207",
-    note: "Landed 05:40. Still dreaming.",
-    price: 365,
+    note: "",
+    price: 0,
     discount: null,
     vertical: true,
     imageUrl: "/media/diseno2/imagenes-diseno3/2.webp",
@@ -322,17 +331,17 @@ export const bookDefaults = [
   {
     title: "Duty Free",
     code: "LS 211",
-    note: "Last call at the gate.",
-    price: 850,
-    discount: 20,
+    note: "",
+    price: 0,
+    discount: null,
     vertical: true,
     imageUrl: "/media/diseno2/imagenes-diseno3/4.webp",
   },
   {
     title: "Layover",
     code: "LS 214",
-    note: "Three hours. Still waiting.",
-    price: 395,
+    note: "",
+    price: 0,
     discount: null,
     vertical: true,
     imageUrl: "/media/diseno2/imagenes-diseno3/5.webp",
@@ -340,17 +349,17 @@ export const bookDefaults = [
   {
     title: "Arrivals Hall",
     code: "LS 218",
-    note: "Someone is waiting.",
-    price: 590,
-    discount: 15,
+    note: "",
+    price: 0,
+    discount: null,
     vertical: true,
     imageUrl: "/media/diseno2/imagenes-diseno3/6.webp",
   },
   {
     title: "Final Call",
     code: "LS 222",
-    note: "Doors closing now.",
-    price: 500,
+    note: "",
+    price: 0,
     discount: null,
     vertical: false,
     imageUrl: "/media/diseno2/imagenes-diseno3/7.webp",
@@ -358,8 +367,8 @@ export const bookDefaults = [
   {
     title: "Lost Luggage",
     code: "LS 226",
-    note: "Left behind on belt 04.",
-    price: 335,
+    note: "",
+    price: 0,
     discount: null,
     vertical: false,
     imageUrl: "/media/diseno2/imagenes-diseno3/1.webp",
@@ -367,9 +376,9 @@ export const bookDefaults = [
   {
     title: "Home Time",
     code: "LS 230",
-    note: "Welcome home. Mind the gap.",
-    price: 520,
-    discount: 10,
+    note: "",
+    price: 0,
+    discount: null,
     vertical: true,
     imageUrl: "/media/diseno2/imagenes-diseno3/2.webp",
   },

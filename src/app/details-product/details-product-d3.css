@@ -1480,28 +1480,13 @@ body:has(.d3p) .site-footer {
   }
 }
 
-/* Notas legales duplicadas: ocultas por defecto; en tablet van debajo de las
-   dos columnas de la oferta, centradas como bloque. */
-.d3p-offer__notes--outside {
-  display: none;
-}
-
 @media (min-width: 768px) and (max-width: 1023px) {
   .d3p .d3p-offer {
     flex-wrap: wrap;
   }
 
-  .d3p .d3p-offer__copy .d3p-offer__notes {
-    display: none;
-  }
-
-  .d3p .d3p-offer__notes--outside {
-    display: grid;
+  .d3p .d3p-menu {
     flex: 0 0 100%;
-    width: 100%;
-    max-width: 580px;
-    margin: 8px auto 0;
-    text-align: left;
   }
 }
 

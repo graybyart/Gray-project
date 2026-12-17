@@ -138,37 +138,6 @@
   pointer-events: none;
 }
 
-.wb3 .wb3-ls__discount {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 70px;
-  padding: 9px 16px;
-  border-radius: 999px;
-  background: rgb(20 21 24 / 0.82);
-  color: #fff;
-  font-family: "M PLUS 1p", "Noto Sans JP", sans-serif;
-  font-size: clamp(14px, 1.25vw, 18px);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  line-height: 1;
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-}
-
-.wb3 .wb3-ls__grid .wb3-ls__discount {
-  top: 8px;
-  right: 8px;
-  min-width: 0;
-  padding: 6px 11px;
-  font-size: 12px;
-}
-
 .wb3 .wb3-ls__floor {
   position: absolute;
   inset: 0;
@@ -1006,22 +975,10 @@
 }
 
 .wb3 .wb3-ls__grid[data-style="1"] .wb3-ls__grid-title {
+  max-width: 100%;
   font-size: clamp(22px, 2.2vw, 34px);
   line-height: 0.95;
-}
-
-.wb3 .wb3-ls__grid-note {
-  color: rgb(255 255 255 / 0.82);
-  font-family: "M PLUS 1p", "Noto Sans JP", sans-serif;
-  font-size: 9px;
-  line-height: 1.35;
-}
-
-.wb3 .wb3-ls__grid-price {
-  margin-top: 3px;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
+  overflow-wrap: anywhere;
 }
 
 .wb3 .wb3-ls__grid-item:hover .wb3-ls__grid-info {
@@ -1077,6 +1034,13 @@
 
   .wb3 .wb3-ls__grid-media {
     height: clamp(180px, 30vh, 300px);
+  }
+
+  /* En dos columnas las tarjetas son angostas: el título se achica para que
+     palabras largas como FUNDAMENTOS entren sin recortarse. */
+  .wb3 .wb3-ls__grid[data-style="1"] .wb3-ls__grid-title {
+    font-size: clamp(16px, 4.6vw, 24px);
+    line-height: 1;
   }
 }
 

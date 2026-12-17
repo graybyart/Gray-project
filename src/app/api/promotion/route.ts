@@ -3,15 +3,20 @@ import { pickRandomPromotion } from "@/lib/promotion";
 import { promotionImageUrl } from "@/content/promotion";
 import type { PromotionPublic } from "@/content/promotion";
 import { PUBLIC_CACHE } from "@/lib/api-cache";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 
 /** Promoción activa al azar para el aviso de entrada de la home. */
 export async function GET() {
   const promo = await pickRandomPromotion();
 
   const imageUrl = promo
-    ? promo.hasImage
-      ? `/api/promotion/image/${promo.id}?v=${encodeURIComponent(promo.updatedAt)}`
-      : promotionImageUrl(promo.imageUrl)
+    ? cloudinaryImageUrl(
+        promotionImageUrl(promo.imageUrl) ||
+          (promo.hasImage
+            ? `/api/promotion/image/${promo.id}?v=${encodeURIComponent(promo.updatedAt)}`
+            : ""),
+        900,
+      )
     : "";
 
   const payload: PromotionPublic = {

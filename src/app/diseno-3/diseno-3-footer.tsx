@@ -4,12 +4,16 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { pick, useLang } from "@/lib/i18n";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 import { resolveSocialIcon } from "@/content/social-icons";
 import { SocialIcon } from "./social-icon";
 import {
   footerBannerHeight,
   footerBannerWidth,
+  footerMediaDefaults,
   siteSettingsDefaults,
+  type HomeSectionAnchors,
+  type SiteFooterMedia,
   type SiteSettings,
 } from "@/content/site-settings";
 import "./diseno-3-footer.css";
@@ -22,10 +26,10 @@ export type Diseno3FooterVariant =
   | "dark";
 
 const FOOTER_LINKS = [
-  { href: "#videos", anchor: "#videos", label: "Videos" },
-  { href: "#libros", anchor: "#libros", label: "Libros" },
-  { href: "#novedades", anchor: "#novedades", label: "Novedades" },
-  { href: "/recursos", anchor: null, label: "Recursos" },
+  { section: "videos", label: "Videos" },
+  { section: "books", label: "Libros" },
+  { section: "news", label: "Novedades" },
+  { href: "/recursos", label: "Recursos" },
 ] as const;
 
 const SOCIAL_ITEMS = [
@@ -53,7 +57,7 @@ function FooterBannerImage({
   const image = (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      src={cloudinaryImageUrl(src, 1000)}
       alt=""
       width={footerBannerWidth}
       height={footerBannerHeight}
@@ -80,7 +84,15 @@ function FooterBannerImage({
   );
 }
 
-function FooterBanners({ stacked = false }: { stacked?: boolean }) {
+function FooterBanners({
+  stacked = false,
+  banner1Url = footerMediaDefaults.footerBanner1Url,
+  banner2Url = footerMediaDefaults.footerBanner2Url,
+}: {
+  stacked?: boolean;
+  banner1Url?: string;
+  banner2Url?: string;
+}) {
   const [links, setLinks] = useState<FooterBannerLinks>({
     banner1Href: "",
     banner2Href: "",
@@ -108,12 +120,12 @@ function FooterBanners({ stacked = false }: { stacked?: boolean }) {
       className={`wb3-footer__banners${stacked ? " wb3-footer__banners--stacked" : ""}`}
     >
       <FooterBannerImage
-        src="/api/site-media/footer-1"
+        src={banner1Url}
         href={links.banner1Href}
         label="Banner 1"
       />
       <FooterBannerImage
-        src="/api/site-media/footer-2"
+        src={banner2Url}
         href={links.banner2Href}
         label="Banner 2"
       />
@@ -137,7 +149,7 @@ function FooterLogo({
       aria-label={pick(lang, "Volver arriba", "Back to top")}
     >
       <Image
-        src={src}
+        src={cloudinaryImageUrl(src, 800)}
         alt="GRAYBY"
         width={744}
         height={271}
@@ -149,7 +161,13 @@ function FooterLogo({
   );
 }
 
-function FooterNav({ basePath = "" }: { basePath?: string }) {
+function FooterNav({
+  basePath = "",
+  anchors,
+}: {
+  basePath?: string;
+  anchors: HomeSectionAnchors;
+}) {
   const { t, lang } = useLang();
   return (
     <nav
@@ -157,19 +175,29 @@ function FooterNav({ basePath = "" }: { basePath?: string }) {
       aria-label={pick(lang, "Secciones", "Sections")}
     >
       <ul>
-        {FOOTER_LINKS.map((item) => (
-          <li key={item.label}>
-            {item.anchor && !basePath ? (
-              <a href={item.href} data-anchor={item.anchor}>
-                {t(item.label)}
-              </a>
-            ) : (
-              <Link href={item.anchor ? `${basePath}${item.href}` : item.href}>
-                {t(item.label)}
-              </Link>
-            )}
-          </li>
-        ))}
+        {FOOTER_LINKS.map((item) => {
+          const anchor =
+            "section" in item ? `#${anchors[item.section]}` : null;
+          if (anchor && !basePath) {
+            return (
+              <li key={item.label}>
+                <a href={anchor} data-anchor={anchor}>
+                  {t(item.label)}
+                </a>
+              </li>
+            );
+          }
+          const href = anchor
+            ? `${basePath}${anchor}`
+            : "href" in item
+              ? item.href
+              : "/";
+          return (
+            <li key={item.label}>
+              <Link href={href}>{t(item.label)}</Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );
@@ -230,8 +258,13 @@ type Diseno3FooterProps = {
   basePath?: string;
   /** Logo de letras editable desde el panel. */
   brandLogoUrl?: string;
+  /** Banners del footer (solo variantes que los muestran). */
+  footerBanner1Url?: string;
+  footerBanner2Url?: string;
   /** Redes sociales configurables desde el panel. */
   social?: SocialSettings;
+  /** Anclas editables de las secciones de la home. */
+  anchors?: HomeSectionAnchors;
 };
 
 /**
@@ -245,14 +278,65 @@ type Diseno3FooterProps = {
 export function Diseno3Footer({
   variant = "compact",
   basePath = "",
-  brandLogoUrl = "/api/site-media/logo-letters",
+  brandLogoUrl,
+  footerBanner1Url,
+  footerBanner2Url,
   social,
+  anchors,
 }: Diseno3FooterProps) {
   const { lang } = useLang();
   const showBanners = variant === "compact" || variant === "poster";
   const [liveSocial, setLiveSocial] = useState<SocialSettings>(
     social ?? siteSettingsDefaults.social,
   );
+  const [liveAnchors, setLiveAnchors] = useState<HomeSectionAnchors>(
+    anchors ?? siteSettingsDefaults.sectionAnchors,
+  );
+  const [liveFooterMedia, setLiveFooterMedia] = useState<
+    Partial<SiteFooterMedia>
+  >({});
+
+  const effectiveAnchors = anchors ?? liveAnchors;
+  const effectiveLogo =
+    brandLogoUrl ?? liveFooterMedia.brandLogoUrl ?? footerMediaDefaults.brandLogoUrl;
+  const effectiveBanner1 =
+    footerBanner1Url ??
+    liveFooterMedia.footerBanner1Url ??
+    footerMediaDefaults.footerBanner1Url;
+  const effectiveBanner2 =
+    footerBanner2Url ??
+    liveFooterMedia.footerBanner2Url ??
+    footerMediaDefaults.footerBanner2Url;
+
+  useEffect(() => {
+    const needAnchors = !anchors;
+    const needMedia =
+      !brandLogoUrl || !footerBanner1Url || !footerBanner2Url;
+    if (!needAnchors && !needMedia) return;
+    let active = true;
+    fetch("/api/site-settings/footer", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then(
+        (
+          data: {
+            sectionAnchors?: HomeSectionAnchors;
+            footerMedia?: SiteFooterMedia;
+          } | null,
+        ) => {
+          if (!active || !data) return;
+          if (needAnchors && data.sectionAnchors) {
+            setLiveAnchors(data.sectionAnchors);
+          }
+          if (needMedia && data.footerMedia) {
+            setLiveFooterMedia(data.footerMedia);
+          }
+        },
+      )
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [anchors, brandLogoUrl, footerBanner1Url, footerBanner2Url]);
 
   useEffect(() => {
     if (social) return;
@@ -277,23 +361,32 @@ export function Diseno3Footer({
         {variant === "split" ? (
           <>
             <div className="wb3-footer__brand">
-              <FooterLogo basePath={basePath} src={brandLogoUrl} />
+              <FooterLogo basePath={basePath} src={effectiveLogo} />
             </div>
             <div className="wb3-footer__side">
               <div className="wb3-footer__gallery">
-                <FooterBanners stacked />
+                <FooterBanners
+                  stacked
+                  banner1Url={effectiveBanner1}
+                  banner2Url={effectiveBanner2}
+                />
               </div>
               <div className="wb3-footer__info">
-                <FooterNav basePath={basePath} />
+                <FooterNav basePath={basePath} anchors={effectiveAnchors} />
                 <FooterSocial social={liveSocial} />
               </div>
             </div>
           </>
         ) : (
           <>
-            {showBanners ? <FooterBanners /> : null}
-            <FooterLogo basePath={basePath} src={brandLogoUrl} />
-            <FooterNav basePath={basePath} />
+            {showBanners ? (
+              <FooterBanners
+                banner1Url={effectiveBanner1}
+                banner2Url={effectiveBanner2}
+              />
+            ) : null}
+            <FooterLogo basePath={basePath} src={effectiveLogo} />
+            <FooterNav basePath={basePath} anchors={effectiveAnchors} />
             <FooterSocial social={liveSocial} />
           </>
         )}

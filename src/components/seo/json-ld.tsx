@@ -1,4 +1,5 @@
 import type { BookRecord } from "@/content/books";
+import { bookPath } from "@/lib/routes";
 import { site } from "@/config/site";
 
 function absolute(value: string): string {
@@ -72,14 +73,16 @@ export function siteJsonLd() {
 
 /** Libro + oferta para las páginas de detalle. */
 export function bookJsonLd(book: BookRecord) {
-  const cover = book.hasImage
-    ? `/api/book/${book.id}?v=${encodeURIComponent(book.updatedAt)}`
-    : book.imageUrl;
+  const cover =
+    book.imageUrl ||
+    (book.hasImage
+      ? `/api/book/${book.id}?v=${encodeURIComponent(book.updatedAt)}`
+      : "");
   const priceUsd = parsePrice(book.end?.priceUsd ?? "");
   const priceArs = parsePrice(book.end?.priceArs ?? "");
   const price = priceUsd ?? priceArs;
   const currency = priceUsd ? "USD" : "ARS";
-  const url = `${site.url}/details-product/${book.slug}`;
+  const url = `${site.url}${bookPath(book.slug)}`;
 
   return {
     "@context": "https://schema.org",

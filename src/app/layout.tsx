@@ -14,10 +14,6 @@ import { LangProvider } from "@/lib/i18n";
 import { LangSwitcher } from "@/components/layout/lang-switcher";
 import { FaviconSync } from "@/components/layout/favicon-sync";
 import { WhatsappTab } from "@/components/layout/whatsapp-tab";
-import {
-  ConsentAnalytics,
-  CookieConsentProvider,
-} from "@/components/cookie-consent";
 import { JsonLd, siteJsonLd } from "@/components/seo/json-ld";
 import "./fonts-latin.css";
 import "./globals.css";
@@ -114,6 +110,9 @@ export const metadata: Metadata = {
     images: ["/og/home.jpg"],
   },
   robots: { index: true, follow: true },
+  verification: {
+    google: "ov-4UeUeX7ERNHzB02G2oPHfggqPSnDMFd3gd5esSFw",
+  },
   icons: {
     icon: [{ url: "/api/favicon", sizes: "any" }],
     shortcut: "/api/favicon",
@@ -149,12 +148,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <FaviconSync />
         <JsonLd data={siteJsonLd()} />
         <LangProvider>
-          <CookieConsentProvider>
-            <LangSwitcher />
-            {children}
-            <WhatsappTab />
-            <ConsentAnalytics />
-          </CookieConsentProvider>
+          <LangSwitcher />
+          {children}
+          <WhatsappTab />
         </LangProvider>
       </body>
     </html>

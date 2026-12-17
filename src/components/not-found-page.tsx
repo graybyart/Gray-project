@@ -1,8 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Diseno3Footer } from "@/app/diseno-3/diseno-3-footer";
+import {
+  siteSettingsDefaults,
+  type HomeSectionAnchors,
+} from "@/content/site-settings";
+import { homeSectionHref } from "@/lib/routes";
 import { useT } from "@/lib/i18n";
 import "./not-found-page.css";
 
@@ -18,6 +24,22 @@ export function NotFoundPage({
   variant?: "page" | "embedded";
 }) {
   const t = useT();
+  const [anchors, setAnchors] = useState<HomeSectionAnchors>(
+    siteSettingsDefaults.sectionAnchors,
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/site-settings/footer", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { sectionAnchors?: HomeSectionAnchors } | null) => {
+        if (active && data?.sectionAnchors) setAnchors(data.sectionAnchors);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const content = (
     <>
@@ -46,7 +68,10 @@ export function NotFoundPage({
         <Link href="/" className="d3-404__btn">
           {t("Volver al inicio")}
         </Link>
-        <Link href="/#libros" className="d3-404__btn d3-404__btn--ghost">
+        <Link
+          href={homeSectionHref(anchors, "books")}
+          className="d3-404__btn d3-404__btn--ghost"
+        >
           {t("Ver libros")}
         </Link>
       </div>

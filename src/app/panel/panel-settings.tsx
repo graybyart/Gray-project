@@ -4,10 +4,16 @@ import { useRef, useState } from "react";
 import {
   footerBannerRatio,
   footerBannerSize,
+  homeSectionAnchorMax,
+  homeSectionIds,
+  homeSectionNames,
+  siteHeroTaglineMax,
   siteMediaKeys,
   siteMediaLabels,
   siteMenuItemIds,
   siteMenuSectionNames,
+  siteSeoDescriptionMax,
+  siteSeoTitleMax,
   type SiteMediaKey,
   type SiteMediaVersions,
   type SiteSettings,
@@ -24,6 +30,7 @@ import {
   saveSiteSettings,
 } from "./actions";
 import "./panel-settings.css";
+import "./slug-field.css";
 
 type Notice = { tone: "ok" | "error"; text: string } | null;
 
@@ -111,11 +118,17 @@ function MediaSlot({
   const [removing, setRemoving] = useState(false);
   const [savingLink, setSavingLink] = useState(false);
 
+  const directBust =
+    bust && (bust.startsWith("https://") || bust.startsWith("/"))
+      ? bust
+      : "";
   const src = preview
     ? preview
-    : hasFallback || version
-      ? `/api/site-media/${mediaKey}${bust ? `?v=${encodeURIComponent(bust)}` : ""}`
-      : "";
+    : directBust
+      ? directBust
+      : hasFallback || bust
+        ? `/api/site-media/${mediaKey}${bust ? `?v=${encodeURIComponent(bust)}` : ""}`
+        : "";
 
   const onUpload = async (formData: FormData) => {
     setPending(true);
@@ -390,11 +403,17 @@ function FaviconUploader({
   const [pending, setPending] = useState(false);
   const [removing, setRemoving] = useState(false);
 
+  const directBust =
+    bust && (bust.startsWith("https://") || bust.startsWith("/"))
+      ? bust
+      : "";
   const src = preview
     ? preview
-    : bust
-      ? `/api/favicon?v=${encodeURIComponent(bust)}`
-      : "/fallback-icon.svg";
+    : directBust
+      ? directBust
+      : bust
+        ? `/api/favicon?v=${encodeURIComponent(bust)}`
+        : "/fallback-icon.svg";
 
   const announce = () => {
     try {
@@ -550,11 +569,116 @@ export function PanelSettings({
       ) : null}
 
       <form action={onSave} className="pnl-settings__form">
+        <h3 className="pnl-subtitle">SEO de la portada</h3>
+        <p className="pnl-hint">
+          Así aparece la portada en Google y al compartir el enlace. Si dejás
+          un campo vacío, se usa el título o la descripción por defecto.
+          Recomendado: título hasta 60 caracteres y descripción hasta 155.
+        </p>
+        <div className="pnl-settings__grid">
+          <label className="pnl-field">
+            <span>Título SEO</span>
+            <input
+              name="homeSeoTitle"
+              defaultValue={initial.seo.homeTitle}
+              maxLength={siteSeoTitleMax}
+              placeholder="GRAYBY — Dibujo, libros y recursos"
+            />
+          </label>
+        </div>
+        <label className="pnl-field">
+          <span>Descripción SEO</span>
+          <textarea
+            name="homeSeoDescription"
+            defaultValue={initial.seo.homeDescription}
+            maxLength={siteSeoDescriptionMax}
+            rows={3}
+            placeholder="Explorá la obra, los libros y los recursos de Grayby."
+            className="pnl-books__textarea"
+          />
+        </label>
+
+        <h3 className="pnl-subtitle">SEO de las secciones</h3>
+        <p className="pnl-hint">
+          Título y descripción de las páginas de Libros y Recursos. El SEO de
+          cada libro y de cada recurso se edita dentro de su ficha.
+        </p>
+        <div className="pnl-settings__grid">
+          <label className="pnl-field">
+            <span>Libros · Título SEO</span>
+            <input
+              name="booksSeoTitle"
+              defaultValue={initial.seo.booksTitle}
+              maxLength={siteSeoTitleMax}
+              placeholder="Libros"
+            />
+          </label>
+          <label className="pnl-field">
+            <span>Recursos · Título SEO</span>
+            <input
+              name="resourcesSeoTitle"
+              defaultValue={initial.seo.resourcesTitle}
+              maxLength={siteSeoTitleMax}
+              placeholder="Recursos"
+            />
+          </label>
+        </div>
+        <label className="pnl-field">
+          <span>Libros · Descripción SEO</span>
+          <textarea
+            name="booksSeoDescription"
+            defaultValue={initial.seo.booksDescription}
+            maxLength={siteSeoDescriptionMax}
+            rows={2}
+            placeholder="Libros de ilustración de autoría: edición completa y tomos individuales en PDF."
+            className="pnl-books__textarea"
+          />
+        </label>
+        <label className="pnl-field">
+          <span>Recursos · Descripción SEO</span>
+          <textarea
+            name="resourcesSeoDescription"
+            defaultValue={initial.seo.resourcesDescription}
+            maxLength={siteSeoDescriptionMax}
+            rows={2}
+            placeholder="Notas, guías y archivos descargables. Artículos con texto, imágenes y PDFs."
+            className="pnl-books__textarea"
+          />
+        </label>
+
+        <h3 className="pnl-subtitle">Enlaces de las secciones (URLs limpias)</h3>
+        <p className="pnl-hint">
+          Link directo de cada sección de la home. Se usa en el menú, el
+          footer, los botones y la ficha de los libros. Escribí solo letras,
+          números y guiones (sin #): por ejemplo, <code>novedades</code> arma{" "}
+          <code>/#novedades</code>. Si cambiás un enlace, los links viejos
+          siguen llevando a la sección.
+        </p>
+        <div className="pnl-settings__grid">
+          {homeSectionIds.map((id) => (
+            <label className="pnl-field" key={id}>
+              <span>{homeSectionNames[id]}</span>
+              <span className="pnl-slug">
+                <span aria-hidden="true" className="pnl-slug__prefix">/#</span>
+                <input
+                  name={`anchor-${id}`}
+                  defaultValue={initial.sectionAnchors[id]}
+                  maxLength={homeSectionAnchorMax}
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  placeholder={initial.sectionAnchors[id]}
+                />
+              </span>
+            </label>
+          ))}
+        </div>
+
         <h3 className="pnl-subtitle">Menú del sitio</h3>
         <p className="pnl-hint">
-          Los enlaces ya llevan a cada sección y el ítem de contacto abre
-          WhatsApp. Cambiá acá las palabras si renombrás una sección; se usan en
-          la home y en las fichas de libros.
+          Los destinos usan los enlaces de secciones configurados arriba y el
+          ítem de contacto abre WhatsApp. Cambiá acá las palabras si renombrás
+          una sección; se usan en la home y en las fichas de libros.
         </p>
         <div className="pnl-settings__grid">
           {siteMenuItemIds.flatMap((id) => {
@@ -963,6 +1087,37 @@ export function PanelSettings({
             className="pnl-books__textarea"
           />
         </label>
+
+        <h3 className="pnl-subtitle">Texto debajo del logo (portada)</h3>
+        <p className="pnl-hint">
+          Aparece en la columna izquierda, debajo del logo redondo y antes de
+          los botones negros. Escribí una bio o subtítulo breve; si queda vacío
+          se reserva un espacio breve sin mostrar texto.
+        </p>
+        <div className="pnl-settings__grid">
+          <label className="pnl-field">
+            <span>Texto breve (ES)</span>
+            <textarea
+              name="heroTagline"
+              defaultValue={initial.heroTagline}
+              maxLength={siteHeroTaglineMax}
+              rows={3}
+              placeholder="Ilustrador y autor — Guías digitales para aprender a dibujar figura humana, anatomía y rostro paso a paso"
+              className="pnl-books__textarea"
+            />
+          </label>
+          <label className="pnl-field">
+            <span>Texto breve (EN)</span>
+            <textarea
+              name="heroTaglineEn"
+              defaultValue={initial.heroTaglineEn}
+              maxLength={siteHeroTaglineMax}
+              rows={3}
+              placeholder="Illustrator and author — Digital guides to learn figure drawing, anatomy and portraits step by step"
+              className="pnl-books__textarea"
+            />
+          </label>
+        </div>
 
         <h3 className="pnl-subtitle">Botones del header</h3>
         <p className="pnl-hint">

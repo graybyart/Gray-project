@@ -35,7 +35,13 @@ function VideoCard({
   item: Item;
   index: number;
   total: number;
-  onSaved: (id: number, hasPoster: boolean, hasVideoFile: boolean) => void;
+  onSaved: (
+    id: number,
+    hasPoster: boolean,
+    hasVideoFile: boolean,
+    posterUrl: string,
+    videoUrl: string,
+  ) => void;
   onRemoved: () => Promise<void>;
   onMove: (direction: "up" | "down") => Promise<void>;
 }) {
@@ -84,18 +90,36 @@ function VideoCard({
         posterField instanceof File && posterField.size > 0;
       const uploadedVideo = Boolean(videoFile);
 
-      setHasPoster(uploadedPoster);
-      if (uploadedPoster) setPosterUrl("");
-      setHasVideoFile(uploadedVideo);
+      const savedPosterUrl = result.posterUrl ?? "";
+      const savedVideoUrl = result.videoUrl ?? "";
+      if (uploadedPoster) {
+        if (savedPosterUrl) {
+          setPosterUrl(savedPosterUrl);
+          setHasPoster(false);
+        } else {
+          setHasPoster(true);
+        }
+      }
       if (uploadedVideo) {
-        setVideoUrl("");
+        if (savedVideoUrl) {
+          setVideoUrl(savedVideoUrl);
+          setHasVideoFile(false);
+        } else {
+          setHasVideoFile(true);
+        }
         setVideoFile(null);
       }
       if (posterInput.current) posterInput.current.value = "";
       if (videoInput.current) videoInput.current.value = "";
       setVersion(String(Date.now()));
       setPosterPreview(null);
-      onSaved(result.id, uploadedPoster, uploadedVideo);
+      onSaved(
+        result.id,
+        uploadedPoster ? !savedPosterUrl : hasPoster,
+        uploadedVideo ? !savedVideoUrl : hasVideoFile,
+        savedPosterUrl || posterUrl,
+        savedVideoUrl || videoUrl,
+      );
       setNotice({ tone: "ok", text: "Vídeo guardado." });
     } else {
       setNotice({ tone: "error", text: result.message });
@@ -223,7 +247,11 @@ function VideoCard({
           )}
 
           <label className="pnl-file" htmlFor={posterId}>
-            <span>{hasPoster || posterPreview ? "Cambiar póster" : "Añadir póster"}</span>
+            <span>
+              {hasPoster || validPosterUrl || posterPreview
+                ? "Cambiar póster"
+                : "Añadir póster"}
+            </span>
             <input
               ref={posterInput}
               id={posterId}
@@ -354,10 +382,14 @@ export function PanelVideos({ initial }: { initial: ExclusiveVideoRecord[] }) {
     id: number,
     hasPoster: boolean,
     hasVideoFile: boolean,
+    posterUrl: string,
+    videoUrl: string,
   ) => {
     setItems((current) =>
       current.map((item) =>
-        item.key === key ? { ...item, id, hasPoster, hasVideoFile } : item,
+        item.key === key
+          ? { ...item, id, hasPoster, hasVideoFile, posterUrl, videoUrl }
+          : item,
       ),
     );
   };
@@ -437,8 +469,15 @@ export function PanelVideos({ initial }: { initial: ExclusiveVideoRecord[] }) {
               item={item}
               index={index}
               total={items.length}
-              onSaved={(id, hasPoster, hasVideoFile) =>
-                handleSaved(item.key, id, hasPoster, hasVideoFile)
+              onSaved={(id, hasPoster, hasVideoFile, posterUrl, videoUrl) =>
+                handleSaved(
+                  item.key,
+                  id,
+                  hasPoster,
+                  hasVideoFile,
+                  posterUrl,
+                  videoUrl,
+                )
               }
               onRemoved={() => handleRemove(item.key, item.id)}
               onMove={(direction) => handleMove(index, direction)}

@@ -80,11 +80,26 @@ function PromoEditor({
     if (result.ok) {
       const field = formData.get("file");
       const uploaded = field instanceof File && field.size > 0;
+      const savedUrl = result.imageUrl ?? "";
+      let nextImageUrl = uploaded ? "" : imageUrl;
+      let nextHasImage = uploaded || hasImage;
       if (uploaded) {
-        setImageUrl("");
         setPreview(null);
-        setHasImage(true);
+        if (savedUrl) {
+          setImageUrl(savedUrl);
+          setHasImage(false);
+          nextImageUrl = savedUrl;
+          nextHasImage = false;
+        } else {
+          setImageUrl("");
+          setHasImage(true);
+          nextImageUrl = "";
+          nextHasImage = true;
+        }
         if (fileInput.current) fileInput.current.value = "";
+      } else if (savedUrl && !imageUrl) {
+        nextImageUrl = savedUrl;
+        nextHasImage = false;
       }
       setVersion(String(Date.now()));
       onSaved({
@@ -93,8 +108,8 @@ function PromoEditor({
         confetti: fireConfetti,
         title,
         description,
-        imageUrl: uploaded ? "" : imageUrl,
-        hasImage: uploaded || hasImage,
+        imageUrl: nextImageUrl,
+        hasImage: nextHasImage,
         updatedAt: String(Date.now()),
       });
       setNotice({ tone: "ok", text: "Promoción guardada." });
@@ -252,7 +267,11 @@ function PromoEditor({
             )}
 
             <label className="pnl-file" htmlFor={fileId}>
-              <span>{hasImage || preview ? "Cambiar imagen" : "Añadir imagen"}</span>
+              <span>
+                {hasImage || validUrl || preview
+                  ? "Cambiar imagen"
+                  : "Añadir imagen"}
+              </span>
               <input
                 ref={fileInput}
                 id={fileId}
@@ -273,7 +292,7 @@ function PromoEditor({
               </button>
             ) : null}
 
-            {hasImage ? (
+            {hasImage || Boolean(validUrl) ? (
               <button
                 type="button"
                 className="pnl-btn pnl-btn--ghost pnl-btn--small"

@@ -60,10 +60,19 @@ html.lenis body {
   margin-right: 0;
 }
 
+.wb3 .wb3-videos .p-top_staff-title__inner {
+  font-family: "Anton", "M PLUS 1p", "Meiryo", "ＭＳ Ｐゴシック", sans-serif;
+  font-size: clamp(40px, 6.2vw, 92px);
+  font-weight: 400;
+  line-height: 0.88;
+  /* El texto sigue siendo "VIDEOS EXCLUSIVOS"; el aire entre letras lo da CSS. */
+  letter-spacing: 0.22em;
+}
+
 .wb3 .wb3-videos .p-top_staff-title__item {
   font-size: clamp(40px, 6.2vw, 92px);
   line-height: 0.88;
-  letter-spacing: -0.005em;
+  letter-spacing: 0.22em;
 }
 
 .wb3 .wb3-videos__subtitle {
@@ -328,6 +337,7 @@ html.lenis body {
     padding-inline: 16px;
   }
 
+  .wb3 .wb3-videos .p-top_staff-title__inner,
   .wb3 .wb3-videos .p-top_staff-title__item {
     font-size: 2.5rem;
   }
@@ -460,21 +470,27 @@ html.lenis body {
 
 .wb3 .wb3-news__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 24px;
+  gap: 12px 24px;
   margin-bottom: clamp(18px, 2.2vw, 28px);
 }
 
 .wb3 .wb3-news__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
   color: #000;
   font-family: "Anton", "M PLUS 1p", "Meiryo", sans-serif;
   font-size: clamp(40px, 6.2vw, 92px);
   font-weight: 400;
   line-height: 0.88;
-  letter-spacing: -0.005em;
+  /* Palabra normal en el HTML; el espaciado tipo "N O V E D A D E S" es CSS. */
+  letter-spacing: 0.22em;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
 /* Reveal de NOVEDADES al entrar en viewport, como Videos exclusivos. */
@@ -538,7 +554,19 @@ html.lenis body {
 
 .wb3 .wb3-news__nav {
   display: flex;
+  flex: 0 0 auto;
   gap: 10px;
+  margin-left: auto;
+}
+
+@media (max-width: 767px) {
+  .wb3 .wb3-news__title {
+    font-size: clamp(30px, 8.6vw, 44px);
+  }
+
+  .wb3 .wb3-news__arrow {
+    width: 38px;
+  }
 }
 
 .wb3 .wb3-news__arrow {
@@ -972,18 +1000,44 @@ html.lenis body {
 /* Emblema redondo centrado bajo el logotipo. */
 .wb3 .wb3-round-wrap {
   justify-content: center;
-  padding-top: 30px;
+  padding-top: 20px;
 }
 
-.wb3 .wb3-round-wrap + .p-header-list_bnr {
-  margin-top: 29px;
+.wb3 .wb3-round-wrap + .p-header-list_bnr,
+.wb3 .wb3-hero-tagline + .p-header-list_bnr {
+  margin-top: 22px;
 }
 
 .wb3 .wb3-round-logo {
   display: block;
-  width: min(100%, 190px);
+  width: min(100%, 170px);
   height: auto;
   margin: 0 auto;
+}
+
+/* Texto breve / bio bajo el logo redondo: ocupa un espacio reservado aunque
+   todavía no tenga texto, para que los botones no salten al escribirlo. */
+.wb3 .wb3-hero-tagline {
+  width: 100%;
+  max-width: 34ch;
+  min-height: 2.9em;
+  margin: 12px auto 0;
+  padding: 0 12px;
+  color: #1d1d1f;
+  font-family: "M PLUS 1p", "Noto Sans JP", sans-serif;
+  font-size: clamp(13px, 1.15vw, 16px);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media only screen and (max-width: 767px) {
+  .wb3 .wb3-hero-tagline {
+    max-width: 32ch;
+    font-size: 14px;
+  }
 }
 
 /* Logotipo de marca en negro. */
@@ -1164,6 +1218,7 @@ html.lenis body {
 }
 
 .wb3 .wb3-movie-title {
+  max-width: 100%;
   margin: 0;
   color: #101114;
   font-family: "Anton", "M PLUS 1p", "Meiryo", "ＭＳ Ｐゴシック", sans-serif;
@@ -1172,8 +1227,17 @@ html.lenis body {
   line-height: 0.9;
   letter-spacing: -0.01em;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
   transform: skewX(-10deg);
   transform-origin: left bottom;
+}
+
+/* En celular el título de Sobre mí arranca más chico para que palabras
+   largas como PROPORCIONES entren enteras; JS lo achica aún más si hace falta. */
+@media (max-width: 767px) {
+  .wb3 .wb3-movie-title {
+    font-size: clamp(30px, 8.8vw, 44px);
+  }
 }
 
 /* Palabras enteras: el navegador solo puede cortar entre palabras. */
@@ -1490,16 +1554,16 @@ html.lenis body {
 
 .wb3 .p-top_staff-title__inner {
   font-family: "Anton", "M PLUS 1p", "Meiryo", "ＭＳ Ｐゴシック", sans-serif;
-  font-size: 7.5rem;
+  font-size: clamp(40px, 6.2vw, 92px);
   font-weight: 400;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  line-height: 0.88;
+  letter-spacing: 0.22em;
   white-space: nowrap;
 }
 
 @media only screen and (max-width: 767px) {
   .wb3 .p-top_staff-title__inner {
-    font-size: 3.75rem;
+    font-size: 2.5rem;
   }
 }
 

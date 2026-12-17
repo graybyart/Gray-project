@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { readBooks } from "@/lib/books";
 import { readResources } from "@/lib/resources";
+import { LIBROS_PATH, RECURSOS_PATH, bookPath, resourcePath } from "@/lib/routes";
 import { site } from "@/config/site";
 
 /**
@@ -26,17 +27,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     resources = [];
   }
 
-  const bookPages = books.map((book) => ({
-    url: `${site.url}/details-product/${book.slug}`,
-    changeFrequency: "weekly" as const,
-    priority: 0.8,
-  }));
+  const bookPages = books
+    .filter((book) => Boolean(book.slug))
+    .map((book) => ({
+      url: `${site.url}${bookPath(book.slug)}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    }));
 
-  const resourcePages = resources.map((item) => ({
-    url: `${site.url}/recursos/${item.slug}`,
-    changeFrequency: "monthly" as const,
-    priority: 0.5,
-  }));
+  const resourcePages = resources
+    .filter((item) => Boolean(item.slug))
+    .map((item) => ({
+      url: `${site.url}${resourcePath(item.slug)}`,
+      changeFrequency: "monthly" as const,
+      priority: 0.5,
+    }));
 
   return [
     {
@@ -45,7 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 1,
     },
     {
-      url: `${site.url}/details-product`,
+      url: `${site.url}${LIBROS_PATH}`,
       changeFrequency: "weekly",
       priority: 0.9,
     },
@@ -61,7 +66,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.3,
     },
     {
-      url: `${site.url}/recursos`,
+      url: `${site.url}${RECURSOS_PATH}`,
       changeFrequency: "weekly",
       priority: 0.6,
     },

@@ -3,7 +3,10 @@ import {
   homeHeroMediaFallback,
   isHomeHeroMediaSlot,
 } from "@/content/home-hero";
-import { readHomeHeroMedia } from "@/lib/home-hero-store";
+import {
+  readHomeHeroMedia,
+  readHomeHeroMediaUrl,
+} from "@/lib/home-hero-store";
 import { HERO_IMAGE_CACHE } from "@/lib/api-cache";
 import { readEdgeCache, writeEdgeCache } from "@/lib/edge-cache";
 
@@ -15,12 +18,26 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ slot: string }> },
 ) {
-  const cached = await readEdgeCache(request);
-  if (cached) return cached;
   const { slot } = await context.params;
   if (!isHomeHeroMediaSlot(slot)) {
     return new Response("Medio desconocido", { status: 404 });
   }
+
+  /* Si ya vive en Cloudinary, redirigir: el navegador lo pide directo al CDN. */
+  try {
+    const direct = await readHomeHeroMediaUrl(slot);
+    if (direct) {
+      return new Response(null, {
+        status: 307,
+        headers: { Location: direct, "Cache-Control": HERO_IMAGE_CACHE },
+      });
+    }
+  } catch {
+    /* sigue con el respaldo de siempre */
+  }
+
+  const cached = await readEdgeCache(request);
+  if (cached) return cached;
 
   const fallback = homeHeroMediaFallback[slot];
 

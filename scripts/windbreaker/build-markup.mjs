@@ -168,9 +168,10 @@ clone = clone.replace(
   /<div class="p-header-info">\s*<div class="p-header-info__inner watch_now_cr">[\s\S]*?<\/picture>\s*<\/div>\s*<\/div>/,
   `<div class="p-header-info wb3-round-wrap">
                                     <div class="p-header-info__inner">
-                                        <img src="/media/marca/logo.png" alt="GRAYBY" class="wb3-round-logo">
+                                        <img src="/media/marca/logo.png?v=20261213" alt="GRAYBY" class="wb3-round-logo">
                                     </div>
-                                </div>`,
+                                </div>
+                                <p class="wb3-hero-tagline" data-wb3-tagline></p>`,
 );
 
 // Sección NOVEDADES entre el héroe y la introducción.
@@ -217,14 +218,13 @@ ${newsBanners
 const videoPosters = [4, 5, 6].map(
   (index) => `/media/diseno2/imagenes-diseno3/${index}.webp`,
 );
-const videosTitle = "VIDEOS EXCLUSIVOS"
-  .split("")
-  .map((letter) => {
-    if (letter === " ")
-      return '<span class="p-top_staff-title__item">&nbsp;</span>';
-    return `<span class="p-top_staff-title__item">${letter}</span>`;
-  })
-  .join("");
+/* Palabras normales: el espaciado entre letras se aplica desde el CSS. */
+const videosTitle = "VIDEOS EXCLUSIVOS";
+const videoModals = JSON.stringify([
+  "video:/media/videos/muestra.mp4",
+  "video:/media/videos/muestra.mp4",
+  "video:/media/videos/muestra.mp4",
+]);
 
 const videosSection = `
                 <section class="wb3-videos" id="videos" aria-label="Videos exclusivos">
@@ -233,7 +233,7 @@ const videosSection = `
                             <h2 class="p-top_staff-title__inner">${videosTitle}</h2>
                         </div>
                         <p class="wb3-videos__subtitle">Contenido anticipado de <span class="wb3-videos__highlight">TIKTOK</span></p>
-                        <div class="wb3-vc" data-posters='${JSON.stringify(videoPosters)}' data-index="0">
+                        <div class="wb3-vc" data-posters='${JSON.stringify(videoPosters)}' data-modals='${videoModals}' data-index="0">
                             <div class="wb3-vc__stage">
                                 <div class="wb3-vc__side wb3-vc__side--prev2" aria-hidden="true"><img data-vc-prev2-img src="${videoPosters[1]}" alt=""></div>
                                 <div class="wb3-vc__side wb3-vc__side--prev" aria-hidden="true"><img data-vc-prev-img src="${videoPosters[2]}" alt=""></div>

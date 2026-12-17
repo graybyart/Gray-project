@@ -12,6 +12,13 @@ test("el sitemap incluye el catálogo de libros", async ({ request }) => {
   const response = await request.get("/sitemap.xml");
   expect(response.status()).toBe(200);
   const xml = await response.text();
-  expect(xml).toContain("/details-product");
+  expect(xml).toContain("/libros");
+  expect(xml).not.toContain("/details-product");
   expect(xml).toContain("/documentos");
+});
+
+test("las rutas viejas de libros redirigen a /libros", async ({ request }) => {
+  const response = await request.get("/details-product", { maxRedirects: 0 });
+  expect([301, 308]).toContain(response.status());
+  expect(response.headers()["location"]).toContain("/libros");
 });

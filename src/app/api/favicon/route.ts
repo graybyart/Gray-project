@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { detectFaviconContentType } from "@/lib/favicon";
-import { readSiteMedia } from "@/lib/site-settings";
+import { readSiteMedia, readSiteMediaUrl } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +9,16 @@ export const dynamic = "force-dynamic";
  * respaldo. La URL versionada se puede cachear; la URL sin versión no.
  */
 export async function GET(request: Request) {
+  const direct = await readSiteMediaUrl("favicon");
+  if (direct) {
+    return new Response(null, {
+      status: 307,
+      headers: {
+        Location: direct.url,
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  }
   const file = await readSiteMedia("favicon");
   if (!file) {
     return NextResponse.redirect(

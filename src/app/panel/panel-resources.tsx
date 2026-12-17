@@ -7,6 +7,7 @@ import {
   resourceCoverSrc,
   type ResourceRecord,
 } from "@/content/resources";
+import { resourcePath } from "@/lib/routes";
 import { deleteResource } from "./actions";
 import { ResourceEditor } from "./resource-editor";
 import "./panel-resources.css";
@@ -181,7 +182,7 @@ export function PanelResources({
                   </button>
                   <Link
                     className="pnl-btn pnl-btn--ghost pnl-btn--small"
-                    href={`/recursos/${item.slug}`}
+                    href={resourcePath(item.slug)}
                     target="_blank"
                   >
                     Ver

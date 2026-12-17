@@ -115,6 +115,12 @@ src/
    `Documento`, `Bio`, `Contacto`). No inventar sinónimos.
 7. **`DESIGN.md` monocromo:** legado; no usarlo para justificar UI nueva. El
    trabajo nuevo sigue Gray hasta migración explícita del sitio principal.
+8. **URLs limpias y slug editable:** todo contenido nuevo con página propia
+   lleva `slug` editable en el panel (campo `SlugField`) y ruta limpia
+   `/seccion/<slug>`; usar `src/lib/slug.ts` y `src/lib/routes.ts`, nunca rutas
+   de plantilla nuevas (`/details-product` quedó redirigido a `/libros`). Las
+   anclas de secciones de la home viven en `site_settings.sectionAnchors` y se
+   editan desde el panel.
 
 ## Guías bajo demanda
 
