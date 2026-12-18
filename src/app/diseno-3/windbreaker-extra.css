@@ -1613,3 +1613,7 @@ html.lenis body {
 .wb3 .wb3-movie-more__btn {
   border-radius: 12px !important;
 }
+/* Botón MÁS de la sección Videos Exclusivos / Tutoriales con esquinas redondeadas. */
+.wb3 .wb3-videos__more {
+  border-radius: 12px !important;
+}
