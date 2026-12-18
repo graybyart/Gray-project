@@ -1575,3 +1575,24 @@ html.lenis body {
     transition: none;
   }
 }
+/* Botón LIBROS de la portada en amarillo #eed85f con esquinas redondeadas. */
+.wb3 .p-header-bnr--type_01 a[href="#libros"].p-header-bnr__link {
+  background-color: #eed85f !important;
+  border: 2px solid #111214 !important;
+  border-radius: 12px !important;
+}
+
+.wb3 .p-header-bnr--type_01 a[href="#libros"].p-header-bnr__link .p-header-bnr__text,
+.wb3 .p-header-bnr--type_01 a[href="#libros"].p-header-bnr__link .p-header-bnr__icon {
+  color: #111214 !important;
+  font-weight: 800;
+}
+
+.wb3 .p-header-bnr--type_01 a[href="#libros"].p-header-bnr__link:hover {
+  background-color: #111214 !important;
+}
+
+.wb3 .p-header-bnr--type_01 a[href="#libros"].p-header-bnr__link:hover .p-header-bnr__text,
+.wb3 .p-header-bnr--type_01 a[href="#libros"].p-header-bnr__link:hover .p-header-bnr__icon {
+  color: #eed85f !important;
+}
