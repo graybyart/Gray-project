@@ -1609,3 +1609,7 @@ html.lenis body {
   border-radius: 12px !important;
   overflow: hidden !important;
 }
+/* Botón VER MÁS de la sección Sobre mí con esquinas redondeadas. */
+.wb3 .wb3-movie-more__btn {
+  border-radius: 12px !important;
+}
