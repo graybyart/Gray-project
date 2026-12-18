@@ -1124,10 +1124,12 @@
   justify-content: center;
   gap: 8px;
   padding: 14px 10px;
-  border: 2px solid #000;
-  color: #000;
+  border: 2px solid #111214;
+  border-radius: 12px;
+  color: #111214;
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
   font-size: 10.5px;
+  font-weight: 800;
   letter-spacing: 0.12em;
   line-height: 1.2;
   text-align: center;
@@ -1149,9 +1151,15 @@
 }
 
 .wb3 .wb3-ls__book-btn--solid {
-  background: #000;
-  color: #fff;
+  background: #eed85f;
+  color: #111214;
 }
+
+.wb3 .wb3-ls__book-btn--solid:hover {
+  background: #111214;
+  color: #eed85f;
+}
+
 
 /* ------------------------------------------------------------------ */
 /* Mobile: la boleta colgante se reemplaza por un botón + modal.        */
