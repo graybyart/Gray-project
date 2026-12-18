@@ -1604,3 +1604,8 @@ html.lenis body {
   border-radius: 10px !important;
   overflow: hidden !important;
 }
+/* Botones de redes (Instagram y TikTok) con esquinas redondeadas. */
+.wb3 .p-header-bnr--type_01 .p-header-bnr__link {
+  border-radius: 12px !important;
+  overflow: hidden !important;
+}
