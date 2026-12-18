@@ -1617,3 +1617,7 @@ html.lenis body {
 .wb3 .wb3-videos__more {
   border-radius: 12px !important;
 }
+/* Botones de flechas en la sección Novedades con esquinas redondeadas. */
+.wb3 .wb3-news__arrow {
+  border-radius: 12px !important;
+}
