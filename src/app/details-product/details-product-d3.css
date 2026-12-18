@@ -1129,12 +1129,13 @@
   gap: 12px;
   margin-top: 34px;
   padding: 15px 28px;
-  border: 2px solid #fff;
-  background: #fff;
-  color: #000;
+  border: 2px solid #eed85f;
+  border-radius: 12px;
+  background: #eed85f;
+  color: #111214;
   font-family: inherit;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.18em;
   line-height: 1;
   text-transform: uppercase;
@@ -1147,17 +1148,16 @@
 
 .d3p-btn:hover {
   background: transparent;
-  color: #fff;
+  color: #eed85f;
 }
 
 .d3p-btn:disabled,
 .d3p-btn:disabled:hover {
-  background: #fff;
-  color: #000;
+  background: #eed85f;
+  color: #111214;
   opacity: 0.45;
   cursor: default;
 }
-
 .d3p__empty {
   display: grid;
   place-items: center;
