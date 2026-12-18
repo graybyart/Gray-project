@@ -1598,3 +1598,9 @@ html.lenis body {
 .wb3 .p-header-bnr--type_01 a.p-header-bnr__link:has(path[d^="M12 7v14"]):hover .p-header-bnr__icon {
   color: #eed85f !important;
 }
+/* Miniaturas del héroe (3 cuadrados pequeños) con esquinas redondeadas. */
+.wb3 .p-kv__image-pagination-list-item,
+.wb3 .p-kv__image-pagination-list-item .wb3-hero-thumb {
+  border-radius: 10px !important;
+  overflow: hidden !important;
+}
