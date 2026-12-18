@@ -1576,23 +1576,23 @@ html.lenis body {
   }
 }
 /* Botón LIBROS de la portada en amarillo #eed85f con esquinas redondeadas. */
-.wb3 .p-header-layout__content .p-header-list_bnr:nth-of-type(3) .p-header-bnr__link {
+.wb3 .p-header-bnr--type_01 a.p-header-bnr__link:has(path[d^="M12 7v14"]) {
   background-color: #eed85f !important;
   border: 2px solid #111214 !important;
   border-radius: 12px !important;
 }
 
-.wb3 .p-header-layout__content .p-header-list_bnr:nth-of-type(3) .p-header-bnr__text,
-.wb3 .p-header-layout__content .p-header-list_bnr:nth-of-type(3) .p-header-bnr__icon {
+.wb3 .p-header-bnr--type_01 a.p-header-bnr__link:has(path[d^="M12 7v14"]) .p-header-bnr__text,
+.wb3 .p-header-bnr--type_01 a.p-header-bnr__link:has(path[d^="M12 7v14"]) .p-header-bnr__icon {
   color: #111214 !important;
   font-weight: 800;
 }
 
-.wb3 .p-header-layout__content .p-header-list_bnr:nth-of-type(3) .p-header-bnr__link:hover {
+.wb3 .p-header-bnr--type_01 a.p-header-bnr__link:has(path[d^="M12 7v14"]):hover {
   background-color: #111214 !important;
 }
 
-.wb3 .p-header-layout__content .p-header-list_bnr:nth-of-type(3) .p-header-bnr__link:hover .p-header-bnr__text,
-.wb3 .p-header-layout__content .p-header-list_bnr:nth-of-type(3) .p-header-bnr__link:hover .p-header-bnr__icon {
+.wb3 .p-header-bnr--type_01 a.p-header-bnr__link:has(path[d^="M12 7v14"]):hover .p-header-bnr__text,
+.wb3 .p-header-bnr--type_01 a.p-header-bnr__link:has(path[d^="M12 7v14"]):hover .p-header-bnr__icon {
   color: #eed85f !important;
 }
